@@ -8,6 +8,34 @@
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[character]));
+  const t = (en, ka) => i18n.lang === 'ka' ? ka : en;
+  const catalog = () => window.WemoBackend?.enabled ? places.filter(place => place.ownerManaged) : places;
+  const placeHref = place => place.ownerManaged ? place.detailPage : `${place.detailPage}?place=${encodeURIComponent(place.id)}`;
+  const photo = (src, label = '') => `<span class="place-photo">${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}" loading="lazy" data-place-photo>` : ''}<span class="place-no-photo" aria-hidden="true">${icon('camera')}</span></span>`;
+  const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().trim();
+  function discoveryState(params = new URLSearchParams(location.search)) {
+    const category = params.get('category');
+    return {q:(params.get('q')||'').trim(),city:(params.get('city')||'').trim(),category:categories.includes(category)?category:'all'};
+  }
+  function discoveryLink(page, {q='',category='all',city=''} = {}) {
+    const params = new URLSearchParams();
+    if (q) params.set('q',q);
+    if (category !== 'all') params.set('category',category);
+    if (city) params.set('city',city);
+    return page + (params.size ? '?' + params : '');
+  }
+  function matchingPlaces({q,category,city}) {
+    const words = normalize(q).split(/\s+/).filter(Boolean);
+    const cityLabels = Object.hasOwn(homeCities,city) ? homeCities[city] : null;
+    return catalog().filter(place => {
+      if (category !== 'all' && place.category !== category) return false;
+      const address = normalize(Object.values(place.location).join(' '));
+      if (city && ![city, ...(cityLabels ? Object.values(cityLabels) : [])].some(value => address.includes(normalize(value)))) return false;
+      const searchable = normalize([Object.values(place.name).join(' '),address,place.category,
+        i18n.t.en[place.category],i18n.t.ka[place.category],text(place.category),place.description,place.amenities].join(' '));
+      return words.every(word => searchable.includes(word));
+    });
+  }
 
   const homePlanner = {
     date: 'today',
@@ -136,17 +164,17 @@
     const tier = place.isPro ? 'pro' : 'basic';
     return `
       <article class="place-card ${compact ? 'place-card--compact' : ''} place-card--${tier}">
-        <a class="place-card__image" href="${place.ownerManaged ? place.detailPage : `${place.detailPage}?place=${place.id}`}" aria-label="${escapeHtml(name)}">
-          <img src="${escapeHtml(place.image)}" alt="${escapeHtml(name)}">
-          <span class="place-tier">${place.isPro ? 'Wemo Pro' : 'Basic'}</span>
+        <a class="place-card__image" href="${placeHref(place)}" aria-label="${escapeHtml(name)}">
+          ${photo(place.image)}
+          ${place.ownerManaged ? '' : `<span class="place-tier">${t('Example','მაგალითი')}</span>`}
         </a>
         <div class="place-card__body">
           <span class="tag">${escapeHtml(text(place.category))}</span>
-          <a href="${place.ownerManaged ? place.detailPage : `${place.detailPage}?place=${place.id}`}"><h3>${escapeHtml(name)}</h3></a>
+          <a href="${placeHref(place)}"><h3>${escapeHtml(name)}</h3></a>
           <p class="meta">${icon('pin')}${escapeHtml(location)}</p>
-          <p class="rating"><span>★</span> ${place.rating} <small>(${place.reviews}) · ${escapeHtml(place.price)}</small></p>
+          ${place.price ? `<p class="rating">${escapeHtml(place.price)}</p>` : ''}
         </div>
-        <button type="button" class="save-button ${saved ? 'saved' : ''}" data-save="${place.id}" aria-label="Save ${escapeHtml(name)}">
+        <button type="button" class="save-button ${saved ? 'saved' : ''}" data-save="${place.id}" aria-pressed="${saved}" aria-label="${saved ? t('Remove saved place','შენახული ადგილის წაშლა') : t('Save place','ადგილის შენახვა')} ${escapeHtml(name)}">
           ${icon('heart')}
         </button>
       </article>`;
@@ -177,6 +205,10 @@
   function homePlanningMode() { return homePlanner.date !== 'today' || homePlanner.city !== 'tbilisi'; }
 
   function homeFilteredItems() {
+    if (window.WemoBackend?.enabled) {
+      const intent = {food:['restaurants'],fun:['bars','events','beach-clubs'],sights:['activities','tours'],stay:['hotels']}[homePlanner.intent];
+      return matchingPlaces({q:'',city:homePlanner.city,category:'all'}).filter(place=>!intent||intent.includes(place.category));
+    }
     const items = homeCityItems[homePlanner.city] || homeCityItems.tbilisi;
     if (!homePlanner.intent) return items;
     const matches = items.filter((place) => place.category === homePlanner.intent);
@@ -191,13 +223,13 @@
 
   function homePlaceCard(place, compact = false) {
     const name = place.name[i18n.lang];
-    const subtitle = place.sub[i18n.lang];
+    const subtitle = (place.sub || place.location)[i18n.lang];
     const saved = WemoStorage.has(place.id);
     return `<article class="${compact ? 'planner-place planner-place--compact' : 'planner-place planner-place--feature'}"${compact ? ' role="listitem"' : ''}>
-      <img src="${escapeHtml(place.image)}" alt="${escapeHtml(name)}">
-      <div class="planner-place__badges"><span>${icon('star')}${place.rating}</span>${place.open && homePlanner.date === 'today' ? `<span class="is-open">${homeT('open')}</span>` : ''}</div>
+      ${photo(place.image)}
+      ${place.ownerManaged?'':`<div class="planner-place__badges"><span>${t('Example','მაგალითი')}</span></div>`}
       <button type="button" class="planner-save ${saved ? 'saved' : ''}" data-save="${place.id}" aria-label="${saved ? homeT('saved') : homeT('save')} ${escapeHtml(name)}" aria-pressed="${saved}">${icon('heart')}</button>
-      <a class="planner-place__content" href="${place.href}"><h3>${escapeHtml(name)}</h3><p>${icon('pin')}${escapeHtml(subtitle)}</p></a>
+      <a class="planner-place__content" href="${place.href || placeHref(place)}"><h3>${escapeHtml(name)}</h3><p>${icon('pin')}${escapeHtml(subtitle)}</p></a>
     </article>`;
   }
 
@@ -240,28 +272,24 @@
         <form class="planner-search" data-search>${icon('search')}<label class="sr-only" for="planner-search">${homeT('ask')}</label><input id="planner-search" name="q" placeholder="${homeT('ask')}" autocomplete="off"><button type="submit" aria-label="${homeT('ask')}">${icon('arrow')}</button></form>
         <div class="planner-intents" aria-label="${i18n.lang === 'ka' ? 'აირჩიე განწყობა' : 'Choose a mood'}">${[['food', 'utensils'], ['fun', 'music'], ['sights', 'mountain'], ['stay', 'bed']].map(([key, iconName]) => `<button type="button" class="planner-intent ${homePlanner.intent === key ? 'active' : ''}" data-planner-intent="${key}" aria-pressed="${homePlanner.intent === key}"><span class="planner-intent__icon">${icon(iconName)}</span><span>${homeT(key)}</span><i>${icon('check')}</i></button>`).join('')}</div>
         <div class="planner-mode" ${homePlanningMode() || category ? '' : 'hidden'}>${icon('calendar')}<span><strong>${homeT('planning')}</strong> · ${escapeHtml(homeDateLabel())}, ${escapeHtml(homeCityName(false))}${category ? ` · ${escapeHtml(category)}` : ''}</span></div>
-        <section class="planner-section"><div class="planner-section__head"><div><h2>${homeT('recommendation')}</h2><p>${homeT('recommendationSub')}</p></div><a href="map.html">${homeT('viewAll')}${icon('arrow')}</a></div><div class="planner-rail planner-rail--recommendations" role="list" aria-label="${homeT('recommendation')}">${recommended.map((place) => homePlaceCard(place, true)).join('')}</div></section>
+        <section class="planner-section"><div class="planner-section__head"><div><h2>${homeT('recommendation')}</h2><p>${homeT('recommendationSub')}</p></div><a href="map.html">${homeT('viewAll')}${icon('arrow')}</a></div><div class="planner-rail planner-rail--recommendations" role="list" aria-label="${homeT('recommendation')}">${recommended.map(place=>homePlaceCard(place,true)).join('') || `<p>${t('No places published here yet.','აქ ადგილები ჯერ არ გამოქვეყნებულა.')}</p>`}</div></section>
         <section class="planner-city-section"><a class="planner-city-viewer" href="map.html?city=${encodeURIComponent(homePlanner.city)}" aria-label="${escapeHtml(cityTitle)}"><span class="planner-city-viewer__content"><strong>${escapeHtml(cityTitle)}</strong><small>${homeT('citySub')}</small><i>${escapeHtml(cityCta)}${icon('arrow')}</i></span><span class="planner-city-viewer__map" aria-hidden="true"><b class="city-route route-one"></b><b class="city-route route-two"></b><b class="city-route route-three"></b><em>${icon('pin')}</em></span></a></section>
-        <section class="planner-section"><div class="planner-section__head"><div><h2>${homeT('popular')}</h2><p>${homeT('popularSub')}</p></div><a href="map.html">${homeT('viewAll')}${icon('arrow')}</a></div><div class="planner-rail" role="list" aria-label="${homeT('popular')}">${popular.map((place) => homePlaceCard(place, true)).join('')}</div></section>
-        <section class="planner-section"><div class="planner-section__head"><div><h2>${homeT('useful')}</h2><p>${homeT('usefulSub')}</p></div></div><div class="planner-utilities">${[['medical', 'medical'], ['bank', 'bank'], ['transport', 'fuel'], ['wc', 'toilet']].map(([key, iconName]) => `<a class="planner-utility planner-utility--${key}" href="search-results.html?q=${encodeURIComponent(homeT(key))}"><span>${icon(iconName)}</span><div><strong>${homeT(key)}</strong><small>${homeT('near')}</small></div></a>`).join('')}</div></section>
+        <section class="planner-section"><div class="planner-section__head"><div><h2>${homeT('popular')}</h2><p>${homeT('popularSub')}</p></div><a href="map.html">${homeT('viewAll')}${icon('arrow')}</a></div><div class="planner-rail" role="list" aria-label="${homeT('popular')}">${popular.map(place=>homePlaceCard(place,true)).join('') || `<p>${t('Browse all published places to explore another area.','სხვა ადგილის სანახავად გახსენით ყველა გამოქვეყნებული ადგილი.')}</p>`}</div></section>
+        <section class="planner-section"><div class="planner-section__head"><div><h2>${homeT('useful')}</h2><p>${homeT('usefulSub')}</p></div></div><div class="planner-utilities">${[['medical', 'medical'], ['bank', 'bank'], ['transport', 'fuel'], ['wc', 'toilet']].filter(([key])=>!window.WemoBackend?.enabled||key==='bank').map(([key, iconName]) => `<a class="planner-utility planner-utility--${key}" href="${key==='bank'?'map.html?service=bank':`search-results.html?q=${encodeURIComponent(homeT(key))}`}"><span>${icon(iconName)}</span><div><strong>${homeT(key)}</strong><small>${homeT('near')}</small></div></a>`).join('')}</div></section>
       </main>
       ${homeDateDialog()}${homeCityDialog()}${renderNav()}`;
   }
 
   function map() {
     const en = i18n.lang === 'en';
-    const mapCategories = [
-      ['all', 'grid', en ? 'All' : 'ყველა'], ['restaurants', 'utensils', en ? 'Food' : 'კვება'],
-      ['events', 'star', en ? 'Events' : 'გართობა'], ['activities', 'eye', en ? 'See' : 'სანახავი'],
-      ['hotels', 'bed', en ? 'Stay' : 'დარჩენა']
-    ];
+    const mapCategories = categories.map(key=>[key,({all:'grid',restaurants:'utensils',events:'star',activities:'eye',hotels:'bed',bars:'music',tours:'mountain','beach-clubs':'sun'})[key],text(key)]);
     const priorities = [
       ['medical', 'medical', en ? 'Emergency & health' : 'სასწრაფო და ჯანმრთელობა'],
       ['bank', 'bank', en ? 'ATM & banks' : 'ბანკები და ბანკომატები'],
       ['transport', 'fuel', en ? 'Transport, fuel & charging' : 'ტრანსპორტი, საწვავი და დამუხტვა'],
       ['toilet', 'toilet', en ? 'Public facilities' : 'საზოგადოებრივი სერვისები']
-    ];
-    return `<main class="map-page"><section class="map-discovery" aria-label="${en ? 'Search and map categories' : 'ძიება და რუკის კატეგორიები'}"><form class="map-search" data-map-search>${icon('search')}<input name="q" placeholder="${en ? 'Search this area' : 'მოძებნე ამ არეში'}" autocomplete="off"><button type="submit" aria-label="${en ? 'Search' : 'ძიება'}">${icon('arrow')}</button></form><div class="map-categories" role="group" aria-label="${en ? 'Categories' : 'კატეგორიები'}">${mapCategories.map(([key, iconName, label], index) => `<button type="button" class="${index === 0 ? 'active' : ''}" data-map-category="${key}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div></section><section class="wemo-map" aria-label="${en ? 'Interactive map of Batumi' : 'ბათუმის ინტერაქტიული რუკა'}"><div id="wemo-leaflet-map"></div><div class="map-priority-control" data-priority-control><div class="map-priority-list" data-priority-list>${priorities.map(([key, iconName, label]) => `<button type="button" data-priority="${key}" aria-label="${label}" title="${label}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><button type="button" class="map-priority-toggle" data-priority-toggle aria-expanded="false" aria-label="${en ? 'Needed priorities' : 'საჭირო სერვისები'}">${icon('medical')}</button></div><div class="map-layer-control"><div class="map-layer-menu" data-map-layer-menu hidden><button type="button" data-map-layer="places" aria-label="${en ? 'Places map' : 'ადგილების რუკა'}">${icon('map')}<span>${en ? 'Places' : 'ადგილები'}</span></button><button type="button" data-map-layer="heat" aria-label="${en ? 'Beach heatmap' : 'პლაჟის დატვირთულობა'}">${icon('sun')}<span>${en ? 'Heatmap' : 'დატვირთულობა'}</span></button></div><button type="button" class="map-layer-toggle" data-map-layers aria-expanded="false" aria-label="${en ? 'Map layers' : 'რუკის ფენები'}">${icon('layers')}</button></div><div class="map-sheet"><div class="map-sheet__handle"></div><div data-map-context></div></div></section></main>${renderNav()}`;
+    ].filter(([key])=>!window.WemoBackend?.enabled||key==='bank');
+    return `<main class="map-page"><section class="map-discovery" aria-label="${en ? 'Search and map categories' : 'ძიება და რუკის კატეგორიები'}"><form class="map-search" data-map-search>${icon('search')}<input name="q" aria-label="${t('Search mapped places','რუკაზე ძიება')}" value="${escapeHtml(mapFilters.q)}" placeholder="${t('Search mapped places','რუკაზე ძიება')}" autocomplete="off"><button type="submit" aria-label="${en ? 'Search' : 'ძიება'}">${icon('arrow')}</button></form><div class="map-categories" role="group" aria-label="${en ? 'Categories' : 'კატეგორიები'}">${mapCategories.map(([key, iconName, label]) => `<button type="button" class="${key === mapFilters.category && !activePriority ? 'active' : ''}" aria-pressed="${key === mapFilters.category && !activePriority}" data-map-category="${key}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><div class="map-results-link" data-map-results-link>${mapResultsLink()}</div></section><section class="wemo-map" aria-label="${t('Interactive map','ინტერაქტიული რუკა')}"><div id="wemo-leaflet-map"></div><p class="map-tiles-notice" data-map-tiles-notice role="status" hidden></p><div class="map-priority-control" data-priority-control><div class="map-priority-list" data-priority-list>${priorities.map(([key, iconName, label]) => `<button type="button" data-priority="${key}" class="${key===activePriority?'selected':''}" aria-label="${label}" title="${label}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><button type="button" class="map-priority-toggle" data-priority-toggle aria-expanded="false" aria-label="${en ? 'Needed priorities' : 'საჭირო სერვისები'}">${icon('medical')}</button></div>${window.WemoBackend?.enabled?'':`<div class="map-layer-control"><div class="map-layer-menu" data-map-layer-menu hidden><button type="button" data-map-layer="places" aria-label="${en ? 'Places map' : 'ადგილების რუკა'}">${icon('map')}<span>${en ? 'Places' : 'ადგილები'}</span></button><button type="button" data-map-layer="heat" aria-label="${en ? 'Beach heatmap' : 'პლაჟის დატვირთულობა'}">${icon('sun')}<span>${en ? 'Heatmap' : 'დატვირთულობა'}</span></button></div><button type="button" class="map-layer-toggle" data-map-layers aria-expanded="false" aria-label="${en ? 'Map layers' : 'რუკის ფენები'}">${icon('layers')}</button></div>`}<div class="map-sheet"><div class="map-sheet__handle"></div><div data-map-context></div></div></section></main>${renderNav()}`;
   }
 
   function profile() {
@@ -271,72 +299,57 @@
     const lightLabel = i18n.lang === 'en' ? 'Light' : 'ნათელი';
     const darkLabel = i18n.lang === 'en' ? 'Dark' : 'მუქი';
     const currentTheme = document.documentElement.dataset.theme === 'light' ? lightLabel : darkLabel;
-    return `${topBar()}<main class="page utility-page">${window.WemoBackend?.enabled ? window.WemoAccount.panel() : `<section class="profile-head"><span class="profile-orb">W</span><div><p class="eyebrow">${i18n.lang === 'en' ? 'WEMO MEMBER' : 'WEMO წევრი'}</p><h1>${text('guest')}</h1><p>${i18n.lang === 'en' ? 'Plans, saved places and more.' : 'გეგმები, შენახული ადგილები და მეტი.'}</p></div><button type="button" class="primary" data-toast="Sign-in is a frontend placeholder">${text('join')}</button></section>`}${sectionHead(text('profileTitle'), null)}<div class="settings"><a class="setting" href="atlas.html#bookings"><span>${icon('calendar')}<b>${i18n.lang === 'en' ? 'My bookings' : 'ჩემი ჯავშნები'}</b><small>${window.WemoBackend?.enabled?(i18n.lang==='en'?'Track requests and confirmations':'მოთხოვნები და დადასტურებები'):(i18n.lang === 'en' ? 'No upcoming plans' : 'მომავალი გეგმები არ არის')}</small></span>${icon('chevron')}</a><button type="button" class="setting theme-setting" data-theme-open aria-haspopup="dialog" aria-controls="theme-dialog"><span>${icon('sun')}<b>${themeLabel}</b><small>${themeHint}</small></span><span class="theme-setting__current"><small data-theme-current data-light-label="${lightLabel}" data-dark-label="${darkLabel}">${currentTheme}</small>${icon('chevron')}</span></button><button type="button" class="setting" data-language><span>${icon('globe')}<b>${i18n.lang === 'en' ? 'Language' : 'ენა'}</b><small>${language}</small></span>${icon('chevron')}</button><button type="button" class="setting" data-toast="Notifications are a frontend placeholder"><span>${icon('bell')}<b>${i18n.lang === 'en' ? 'Notifications' : 'შეტყობინებები'}</b><small>${i18n.lang === 'en' ? 'Manage preferences' : 'პარამეტრების მართვა'}</small></span>${icon('chevron')}</button><a class="setting" href="business.html"><span>${icon('briefcase')}<b>${i18n.lang === 'en' ? 'Wemo Business' : 'Wemo Business / ბიზნესისთვის'}</b><small>${i18n.lang === 'en' ? 'For owners and teams' : 'მფლობელებისა და გუნდებისთვის'}</small></span>${icon('chevron')}</a></div></main><dialog class="theme-dialog" id="theme-dialog" data-theme-dialog aria-labelledby="theme-dialog-title"><div class="theme-dialog__head"><h2 id="theme-dialog-title">${themeLabel}</h2><button type="button" class="theme-dialog__close" data-theme-close aria-label="${i18n.lang === 'en' ? 'Close theme selector' : 'თემის არჩევის დახურვა'}" autofocus>${icon('close')}</button></div><div class="theme-dialog__options" role="group" aria-label="${themeLabel}"><button type="button" data-theme-option="light" aria-pressed="false">${icon('sun')}<span>${lightLabel}</span></button><button type="button" data-theme-option="dark" aria-pressed="false">${icon('moon')}<span>${darkLabel}</span></button></div></dialog>${renderNav()}`;
+    return `${topBar()}<main class="page utility-page">${window.WemoBackend?.enabled ? window.WemoAccount.panel() : `<section class="profile-head"><span class="profile-orb">W</span><div><p class="eyebrow">${i18n.lang === 'en' ? 'WEMO MEMBER' : 'WEMO წევრი'}</p><h1>${text('guest')}</h1><p>${i18n.lang === 'en' ? 'Plans, saved places and more.' : 'გეგმები, შენახული ადგილები და მეტი.'}</p></div><button type="button" class="primary" data-toast="Sign-in is a frontend placeholder">${text('join')}</button></section>`}${sectionHead(text('profileTitle'), null)}<div class="settings"><a class="setting" href="atlas.html#bookings"><span>${icon('calendar')}<b>${i18n.lang === 'en' ? 'My bookings' : 'ჩემი ჯავშნები'}</b><small>${window.WemoBackend?.enabled?(i18n.lang==='en'?'Track requests and confirmations':'მოთხოვნები და დადასტურებები'):(i18n.lang === 'en' ? 'No upcoming plans' : 'მომავალი გეგმები არ არის')}</small></span>${icon('chevron')}</a><button type="button" class="setting theme-setting" data-theme-open aria-haspopup="dialog" aria-controls="theme-dialog"><span>${icon('sun')}<b>${themeLabel}</b><small>${themeHint}</small></span><span class="theme-setting__current"><small data-theme-current data-light-label="${lightLabel}" data-dark-label="${darkLabel}">${currentTheme}</small>${icon('chevron')}</span></button><button type="button" class="setting" data-language><span>${icon('globe')}<b>${i18n.lang === 'en' ? 'Language' : 'ენა'}</b><small>${language}</small></span>${icon('chevron')}</button><a class="setting" href="business.html"><span>${icon('briefcase')}<b>${i18n.lang === 'en' ? 'Wemo Business' : 'Wemo Business / ბიზნესისთვის'}</b><small>${i18n.lang === 'en' ? 'For owners and teams' : 'მფლობელებისა და გუნდებისთვის'}</small></span>${icon('chevron')}</a></div></main><dialog class="theme-dialog" id="theme-dialog" data-theme-dialog aria-labelledby="theme-dialog-title"><div class="theme-dialog__head"><h2 id="theme-dialog-title">${themeLabel}</h2><button type="button" class="theme-dialog__close" data-theme-close aria-label="${i18n.lang === 'en' ? 'Close theme selector' : 'თემის არჩევის დახურვა'}" autofocus>${icon('close')}</button></div><div class="theme-dialog__options" role="group" aria-label="${themeLabel}"><button type="button" data-theme-option="light" aria-pressed="false">${icon('sun')}<span>${lightLabel}</span></button><button type="button" data-theme-option="dark" aria-pressed="false">${icon('moon')}<span>${darkLabel}</span></button></div></dialog>${renderNav()}`;
   }
 
   function business() {
-    if (window.WemoBusiness) return window.WemoBusiness.render();
-    const en = i18n.lang === 'en';
-    return `${topBar()}<main class="page utility-page">
-      <section class="business-hero"><p class="eyebrow">${en ? 'FOR BUSINESSES' : 'ბიზნესებისთვის'}</p><h1>${en ? 'Get found by every traveller in town.' : 'გახდით ხილული ყველა მოგზაურისთვის.'}</h1><p>${en ? "If your business isn't online yet, this is the fastest way to be. Free to list, no tech skills needed." : 'თუ თქვენი ბიზნესი ჯერ ონლაინ არ არის, ეს ყველაზე სწრაფი გზაა. დარეგისტრირება უფასოა და ტექნიკური ცოდნა არ სჭირდება.'}</p></section>
-      <div class="benefit-list">
-        <div class="benefit">${icon('spark')}<div><b>${en ? 'Free to list' : 'უფასო რეგისტრაცია'}</b><small>${en ? 'No cost to get your business on Wemo' : 'Wemo-ზე დამატება არაფერს გიჯდებათ'}</small></div></div>
-        <div class="benefit">${icon('users')}<div><b>${en ? 'Reach tourists directly' : 'პირდაპირი წვდომა ტურისტებთან'}</b><small>${en ? 'Be the place people find while planning their day' : 'გახდით ადგილი, რომელსაც დღის დაგეგმვისას პოულობენ'}</small></div></div>
-        <div class="benefit">${icon('briefcase')}<div><b>${en ? 'No tech skills needed' : 'ტექნიკური ცოდნა არ სჭირდება'}</b><small>${en ? 'We can build your profile for you' : 'პროფილს თქვენთვის ჩვენ ავაწყობთ'}</small></div></div>
-      </div>
-      <form class="business-form" data-business-form>
-        <h2>${en ? 'Tell us about your business' : 'გვიამბეთ თქვენს ბიზნესზე'}</h2>
-        <div class="field"><label>${en ? 'Business name' : 'ბიზნესის სახელი'}</label><input required name="name" placeholder="${en ? 'e.g. Lighthouse Beach Bar' : 'მაგ. Lighthouse Beach Bar'}"></div>
-        <div class="field-row">
-          <div class="field"><label>${en ? 'Category' : 'კატეგორია'}</label><select name="category">${categories.filter((category) => category !== 'all').map((category) => `<option value="${category}">${text(category)}</option>`).join('')}</select></div>
-          <div class="field"><label>${en ? 'City' : 'ქალაქი'}</label><input required name="city" placeholder="${en ? 'Batumi' : 'ბათუმი'}"></div>
-        </div>
-        <div class="field-row">
-          <div class="field"><label>${en ? 'Phone' : 'ტელეფონი'}</label><input required type="tel" name="phone" placeholder="+995"></div>
-          <div class="field"><label>Email</label><input required type="email" name="email" placeholder="you@business.ge"></div>
-        </div>
-        <div class="field"><label>${en ? 'About your business' : 'ბიზნესის შესახებ'}</label><textarea name="about" placeholder="${en ? 'What makes it worth a visit?' : 'რატომ ღირს ვიზიტი?'}"></textarea></div>
-        <button type="submit" class="primary">${icon('check')}${en ? 'Submit for review' : 'გაგზავნა განსახილველად'}</button>
-      </form>
-    </main>${renderNav()}`;
+    return window.WemoBusiness.render();
   }
 
   function detail() {
-    const pro = document.body.dataset.pro === 'true';
     const id = new URLSearchParams(location.search).get('place');
-    const profilePlaces = places.filter((place) => place.isPro === pro);
-    const place = profilePlaces.find((item) => item.id === id) || profilePlaces[0];
+    const examples = places.filter(place=>!place.ownerManaged);
+    const place = id ? examples.find(item=>item.id===id) : examples.find(item=>item.isPro===(document.body.dataset.pro==='true'));
+    if (!place) return `${topBar()}<main class="page utility-page"><h1>${t('Place unavailable','ადგილი მიუწვდომელია')}</h1><a class="primary" href="search-results.html">${t('Browse places','ადგილების ნახვა')}</a></main>${renderNav()}`;
     const name = place.name[i18n.lang];
-    const locationName = place.location[i18n.lang];
-    return `${topBar()}<main class="place-page">
-      <section class="place-hero ${pro ? 'place-hero--pro' : ''}"><img src="${escapeHtml(place.image)}" alt="${escapeHtml(name)}"><div class="place-hero__wash"></div><div class="place-actions"><button type="button" class="icon-btn" data-back aria-label="Back">${icon('back')}</button><div><button type="button" class="icon-btn" data-share data-title="${escapeHtml(name)}" aria-label="Share">${icon('share')}</button><button type="button" class="icon-btn ${WemoStorage.has(place.id) ? 'saved' : ''}" data-save="${place.id}" aria-label="Save">${icon('heart')}</button></div></div>${pro ? `<span class="pro-badge">${icon('spark')} Wemo Pro</span><button type="button" class="video-pill" data-toast="Video tour is a demo feature">${icon('play')} ${i18n.lang === 'en' ? 'Watch the vibe' : 'ვიდეო ტური'}</button>` : ''}</section>
-      <section class="place-content"><div class="place-status"><span class="open-status"><i></i>${place.isOpen ? text('open') : (i18n.lang === 'en' ? 'Closed now' : 'დახურულია')}</span><span class="tag">${escapeHtml(text(place.category))}</span></div><div class="place-title"><div><h1>${escapeHtml(name)}</h1><p>${icon('pin')}${escapeHtml(locationName)}</p></div><b>${escapeHtml(place.price)}</b></div><div class="rating-board"><div><strong>${place.rating}</strong><span>★★★★★</span><small>${place.reviews} ${i18n.lang === 'en' ? 'reviews' : 'შეფასება'}</small></div><i></i><div><strong>${place.isOpen ? '12–23' : '12–00'}</strong><small>${i18n.lang === 'en' ? 'today' : 'დღეს'}</small></div><i></i><div><strong>2 km</strong><small>${i18n.lang === 'en' ? 'from centre' : 'ცენტრიდან'}</small></div></div>
-      <section class="detail-section"><h2>${i18n.lang === 'en' ? 'About' : 'შესახებ'}</h2><p>${i18n.lang === 'en' ? (pro ? 'An all-day beachfront escape for slow lunches, sunset music and the kind of evenings that carry on.' : 'A welcoming Old Batumi table for traditional Georgian dishes and small-batch wines.') : (pro ? 'პრემიუმ სანაპირო ადგილი მთელი დღის მენიუთი, მზის ჩასვლის მუსიკით და მარტივი დაჯავშნით.' : 'მყუდრო სივრცე ძველ ბათუმში ქართული კერძებითა და ღვინით.')}</p></section>
-      <section class="detail-section"><h2>${i18n.lang === 'en' ? 'Good to know' : 'სასარგებლო ინფორმაცია'}</h2><div class="amenity-grid"><span>${icon('wifi')}Wi‑Fi</span><span>${icon('sun')} ${i18n.lang === 'en' ? 'Outdoor seating' : 'ღია სივრცე'}</span><span>${icon('card')} ${i18n.lang === 'en' ? 'Card payment' : 'ბარათით გადახდა'}</span><span>${icon('users')} ${i18n.lang === 'en' ? 'Groups welcome' : 'ჯგუფებისთვის'}</span>${pro ? `<span>${icon('music')} ${i18n.lang === 'en' ? 'Live music' : 'ცოცხალი მუსიკა'}</span><span>${icon('camera')} ${i18n.lang === 'en' ? 'Photo spots' : 'ფოტო ზონა'}</span>` : ''}</div></section>
-      <section class="detail-section"><div class="section-head"><h2>${pro ? (i18n.lang === 'en' ? 'The atmosphere' : 'ატმოსფერო') : (i18n.lang === 'en' ? 'A few photos' : 'რამდენიმე ფოტო')}</h2></div><div class="photo-gallery"><img src="${escapeHtml(place.image)}" alt=""><img src="https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=500&q=80" alt=""><img src="https://images.unsplash.com/photo-1544550285-f813152fb2fd?auto=format&fit=crop&w=500&q=80" alt=""></div></section>
-      ${pro ? proSections(place) : basicSections(place)}</section>
-    </main><div class="sticky-cta"><button type="button" class="quick-action" data-share aria-label="Share">${icon('share')}</button><button type="button" class="primary" data-book="${escapeHtml(name)}">${text('book')}</button></div>`;
-  }
-
-  function basicSections(place) {
-    return `<section class="detail-section"><h2>${i18n.lang === 'en' ? 'Recent reviews' : 'ბოლო შეფასებები'}</h2><article class="review"><span>M</span><div><b>Mari K.</b><small>★★★★★ · 3 ${i18n.lang === 'en' ? 'days ago' : 'დღის წინ'}</small><p>${i18n.lang === 'en' ? 'Beautiful local favourite with thoughtful service.' : 'ულამაზესი ადგილობრივი ადგილი ყურადღებიანი მომსახურებით.'}</p></div></article><a class="text-link" href="search-results.html?q=${encodeURIComponent(place.name.en)}">${i18n.lang === 'en' ? 'See similar places' : 'მსგავსი ადგილების ნახვა'} ${icon('arrow')}</a></section>`;
-  }
-
-  function proSections(place) {
-    return `<section class="detail-section"><div class="owner-note"><span>${icon('spark')}</span><div><small>${i18n.lang === 'en' ? 'OWNER NOTE' : 'მფლობელის წერილი'}</small><p>${i18n.lang === 'en' ? 'Sunset reservations are recommended on Fridays and Saturdays.' : 'პარასკევსა და შაბათს მზის ჩასვლის დროისთვის დაჯავშნა რეკომენდებულია.'}</p></div></div></section><section class="detail-section"><h2>${i18n.lang === 'en' ? 'Offers & events' : 'შეთავაზებები და ივენთები'}</h2><a href="deals.html" class="offer-card"><span>20%</span><div><b>${i18n.lang === 'en' ? 'Weekday cabanas' : 'შაბათის კაბანა'}</b><small>${i18n.lang === 'en' ? 'Available through July' : 'ხელმისაწვდომია ივლისში'}</small></div>${icon('arrow')}</a><a href="events.html" class="event-mini"><span>19<br><small>JUL</small></span><div><b>${i18n.lang === 'en' ? 'Golden hour sessions' : 'ოქროს საათის სესიები'}</b><small>${i18n.lang === 'en' ? 'Every Saturday · 18:00' : 'ყოველ შაბათს · 18:00'}</small></div></a></section><section class="detail-section"><h2>${i18n.lang === 'en' ? 'Visit & contact' : 'ვიზიტი და კონტაქტი'}</h2><div class="contact-actions"><a href="tel:+995555010101">${icon('phone')}${i18n.lang === 'en' ? 'Call' : 'დარეკვა'}</a><a href="mailto:hello@wemo.ge?subject=${encodeURIComponent(place.name.en)}">${icon('message')}${i18n.lang === 'en' ? 'Message' : 'მიწერა'}</a><a href="map.html">${icon('map')}${i18n.lang === 'en' ? 'Map' : 'რუკა'}</a></div></section><section class="detail-section"><h2>FAQ</h2><details class="faq"><summary>${i18n.lang === 'en' ? 'Do you take walk-ins?' : 'იღებთ სტუმრებს დაჯავშნის გარეშე?'} ${icon('plus')}</summary><p>${i18n.lang === 'en' ? 'Yes, although sunset hours fill up quickly.' : 'დიახ, თუმცა მზის ჩასვლის საათები სწრაფად ივსება.'}</p></details><details class="faq"><summary>${i18n.lang === 'en' ? 'Do you accept cards?' : 'იღებთ ბარათით გადახდას?'} ${icon('plus')}</summary><p>${i18n.lang === 'en' ? 'All major cards and contactless payments are welcome.' : 'ყველა ძირითადი ბარათი და უკონტაქტო გადახდა მისაღებია.'}</p></details></section>`;
+    const saved = WemoStorage.has(place.id);
+    return `${topBar()}<main class="page place-page">
+      <section class="place-hero">${photo(place.image,name)}<div class="place-hero__wash"></div>
+        <div class="place-actions"><button type="button" class="icon-btn" data-back aria-label="${t('Back','უკან')}">${icon('back')}</button><div>
+        <button type="button" class="icon-btn" data-share data-title="${escapeHtml(name)}" aria-label="${t('Share','გაზიარება')}">${icon('share')}</button>
+        <button type="button" class="icon-btn ${saved?'saved':''}" data-save="${place.id}" aria-pressed="${saved}" aria-label="${t('Save place','ადგილის შენახვა')}">${icon('heart')}</button></div></div>
+      </section><section class="place-content"><span class="tag">${t('Example place','ადგილის მაგალითი')}</span><h1>${escapeHtml(name)}</h1>
+      <p>${escapeHtml(place.location[i18n.lang])}</p><a class="primary" href="search-results.html">${t('Browse places','ადგილების ნახვა')}</a></section></main>${renderNav()}`;
   }
 
   function collection(title, eyebrow) {
-    return `${topBar()}<main class="page utility-page"><p class="eyebrow">${eyebrow}</p><h1 class="page-title">${title}</h1><p class="page-subtitle">${i18n.lang === 'en' ? 'Fresh reasons to go out in Batumi.' : 'ახალი მიზეზები ბათუმში გასასვლელად.'}</p><section class="listing-grid">${window.WemoOwnerContent?.cards(document.body.dataset.page) || ''}${places.slice(0, 4).map((place) => placeCard(place)).join('')}</section></main>${renderNav()}`;
+    const cards = window.WemoOwnerContent?.cards(document.body.dataset.page) || '';
+    const examples = window.WemoBackend?.enabled ? '' : places.slice(0,4).map(place=>placeCard(place)).join('');
+    return `${topBar()}<main class="page utility-page"><p class="eyebrow">${eyebrow}</p><h1 class="page-title">${title}</h1><section class="listing-grid">${cards || examples ? cards+examples : `<p class="empty">${t('Nothing published here yet.','აქ ჯერ არაფერია გამოქვეყნებული.')}</p>`}</section></main>${renderNav()}`;
+  }
+
+  function searchPage() {
+    const filters = discoveryState(), matches = matchingPlaces(filters);
+    return `${topBar()}<main class="page utility-page">
+      <h1 class="page-title">${t('Search places','ადგილების ძიება')}</h1>
+      <form data-search class="discovery-form">
+        <label>${t('Search','ძიება')}<input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="${t('Name, address or keyword','სახელი, მისამართი ან საკვანძო სიტყვა')}"></label>
+        <label>${t('Category','კატეგორია')}<select name="category">${categories.map(key=>`<option value="${key}"${key===filters.category?' selected':''}>${text(key)}</option>`).join('')}</select></label>
+        <label>${t('City or area','ქალაქი ან უბანი')}<input name="city" value="${escapeHtml(filters.city)}"></label>
+        <button class="primary" type="submit">${t('Search','ძიება')}</button>
+      </form>
+      <div class="discovery-actions"><p>${matches.length} ${t('results','შედეგი')}</p><a class="secondary" href="${escapeHtml(discoveryLink('map.html',filters))}">${icon('map')}${t('Map view','რუკაზე ნახვა')}</a></div>
+      <section class="listing-grid">${matches.length?matches.map(place=>placeCard(place)).join(''):
+        `<div class="empty"><h2>${t('No results found','შედეგი ვერ მოიძებნა')}</h2><p>${t('Try a different term or clear the filters.','სცადეთ სხვა სიტყვა ან გაასუფთავეთ ფილტრები.')}</p><a href="search-results.html">${t('Clear filters','ფილტრების გასუფთავება')}</a></div>`}</section>
+      </main>${renderNav()}`;
   }
 
   function render() {
     const page = document.body.dataset.page;
     const app = $('#app');
     const motionBefore = window.WemoMotion.capture(app);
-    const output = page === 'account' ? window.WemoAccount.render() : page === 'home' ? home() : page === 'map' ? map() : page === 'wemo' ? window.WemoMvp.wemoPage({ i18n, icon, escapeHtml, topBar, renderNav }) : page === 'atlas' ? window.WemoMvp.atlasPage({ i18n, icon, escapeHtml, topBar, renderNav }) : page === 'profile' ? profile() : page === 'place' ? detail() : page === 'business' ? business() : page === 'search' ? collection(i18n.lang === 'en' ? 'Search results' : 'ძიების შედეგები', i18n.lang === 'en' ? 'SEARCH' : 'ძიება') : page === 'events' ? collection(text('events'), 'WHAT’S ON') : collection(i18n.lang === 'en' ? 'Local deals' : 'შეთავაზებები', 'WEMO WEEKEND');
+    const output = page === 'account' ? window.WemoAccount.render() : page === 'home' ? home() : page === 'map' ? map() : page === 'wemo' ? window.WemoMvp.wemoPage({ i18n, icon, escapeHtml, topBar, renderNav }) : page === 'atlas' ? window.WemoMvp.atlasPage({ i18n, icon, escapeHtml, topBar, renderNav }) : page === 'profile' ? profile() : page === 'place' ? detail() : page === 'business' ? business() : page === 'search' ? searchPage() : page === 'events' ? collection(text('events'), 'WHAT’S ON') : collection(i18n.lang === 'en' ? 'Local deals' : 'შეთავაზებები', 'WEMO WEEKEND');
     app.innerHTML = output;
-    if (page === 'search') refreshSearch();
     bind();
     window.WemoAccount?.bind(render);
     if (page === 'business' && window.WemoBusiness) window.WemoBusiness.bind();
@@ -346,8 +359,8 @@
 
   let activeMapLayer = 'places';
   let activeMapPlace = 'old-town-wine-house';
-  let activeMapCategory = 'all';
-  let activePriority = null;
+  const mapFilters = discoveryState();
+  let activePriority = new URLSearchParams(location.search).get('service')==='bank'?'bank':null;
   let activeBankService = 'branches';
   let activeBankLocation = null;
   let bankSearch = '';
@@ -362,9 +375,24 @@
   const georgiaCoastBounds = [[41.42, 40.68], [43.6, 42.28]];
 
   function mapPlaces() {
-    return (window.WEMO_BATUMI_MAP_PLACES || []).map((entry) => ({
-      ...places.find((place) => place.id === entry.id), coordinates: entry.coordinates
-    })).filter((place) => place.id && (activeMapCategory === 'all' || place.category === activeMapCategory));
+    const seedCoordinates = new Map((window.WEMO_BATUMI_MAP_PLACES || []).map(entry => [entry.id, entry.coordinates]));
+    return matchingPlaces(mapFilters)
+      .map(place => ({...place, coordinates: place.coordinates || seedCoordinates.get(place.id)}))
+      .filter(place => place.coordinates);
+  }
+
+  function mapResultsLink() {
+    return `<a href="${escapeHtml(discoveryLink('search-results.html',mapFilters))}">${t('List view','სიის ნახვა')} ${icon('arrow')}</a>`;
+  }
+
+  function updateMapFilters(reframe = false) {
+    history.replaceState(history.state,'',discoveryLink('map.html',mapFilters));
+    $('[data-map-results-link]').innerHTML = mapResultsLink();
+    setMapLayer('places');
+    const matches = mapPlaces();
+    if (reframe && wemoLeafletMap && matches.length) {
+      wemoLeafletMap.fitBounds(matches.map(place=>place.coordinates),{padding:[44,44],maxZoom:15});
+    }
   }
 
   function clearMapLayers() {
@@ -401,18 +429,25 @@
   function updateBankSearchUI(active) {
     const input = $('[data-map-search] input');
     if (!input) return;
-    input.placeholder = active ? bankCopy().search : (i18n.lang === 'en' ? 'Search this area' : 'მოძებნე ამ არეში');
-    input.value = active ? bankSearch : '';
+    input.placeholder = active ? bankCopy().search : t('Search mapped places','რუკაზე ძიება');
+    input.value = active ? bankSearch : mapFilters.q;
     $('.wemo-map')?.classList.toggle('banking', active);
   }
 
   async function loadBankLocations(service, refresh = false) {
     if (!refresh && bankLocationCache.has(service)) return bankLocationCache.get(service);
-    const source = window.WEMO_SERVER === true ? `/api/bog/locations?type=` + encodeURIComponent(service) : `assets/data/bog-` + service + `.json?v=1`;
-    const response = await fetch(source, { signal: AbortSignal.timeout(16000), credentials: 'same-origin' });
-    if (!response.ok) throw new Error('bog_unavailable');
-    const data = await response.json();
-    if (!Array.isArray(data.locations)) throw new Error('bog_invalid');
+    async function readLocations(source,timeout){
+      const response=await fetch(source,{signal:AbortSignal.timeout(timeout),credentials:'same-origin'});
+      if(!response.ok)throw new Error('bog_unavailable');
+      const data=await response.json();
+      if(!Array.isArray(data.locations))throw new Error('bog_invalid');
+      return data;
+    }
+    let data;
+    if(window.WemoBackend?.enabled){
+      try{data=await readLocations('/api/bog/locations?type='+encodeURIComponent(service),8000);}catch{ /* Try the bundled snapshot. */ }
+    }
+    if(!data)data={...await readLocations('assets/data/bog-'+service+'.json?v=1',4000),stale:true};
     bankLocationCache.set(service, data);
     return data;
   }
@@ -438,7 +473,7 @@
     const status = state === 'loading' ? `<div class="bank-status"><i class="bank-loader"></i><span>${escapeHtml(copy.loading)}</span></div>`
       : state === 'error' ? `<div class="bank-status bank-status--error"><span>${escapeHtml(copy.unavailable)}</span><button type="button" data-bank-retry>${escapeHtml(copy.retry)}</button></div>`
       : data && !filteredBankLocations(data).length ? `<div class="bank-status bank-status--empty"><span>${escapeHtml(copy.noResults)}</span><button type="button" data-bank-clear>${escapeHtml(copy.clear)}</button></div>` : '';
-    target.innerHTML = `<div class="bank-panel"><div class="bank-provider" aria-label="${escapeHtml(copy.title)}"><span class="bank-provider__mark">B</span><div><span class="map-context__eyebrow">${escapeHtml(copy.eyebrow)}</span><h2>${escapeHtml(copy.title)}</h2><p><i></i>${escapeHtml(copy.live)}</p></div>${icon('check')}</div><p class="bank-panel__prompt">${escapeHtml(copy.choose)}</p><div class="bank-services" role="group" aria-label="${escapeHtml(copy.choose)}">${Object.entries(services).map(([key, service]) => { const count = bankLocationCache.get(key)?.total; return `<button type="button" class="${key === activeBankService ? 'active' : ''}" data-bank-service="${key}" aria-pressed="${key === activeBankService}"><span>${icon(service.icon)}</span><b>${escapeHtml(service.label)}</b>${Number.isFinite(count) ? `<small>${count.toLocaleString()}</small>` : ''}</button>`; }).join('')}</div>${status}</div>`;
+    target.innerHTML = `<div class="bank-panel"><div class="bank-provider" aria-label="${escapeHtml(copy.title)}"><span class="bank-provider__mark">B</span><div><span class="map-context__eyebrow">${escapeHtml(copy.eyebrow)}</span><h2>${escapeHtml(copy.title)}</h2><p>${data&&!data.stale?`<i></i>${escapeHtml(copy.live)}`:escapeHtml(data?.stale?t('Saved BOG locations','BOG-ის შენახული ლოკაციები'):t('Bank locations','ბანკის ლოკაციები'))}</p></div>${icon('check')}</div><p class="bank-panel__prompt">${escapeHtml(copy.choose)}</p><div class="bank-services" role="group" aria-label="${escapeHtml(copy.choose)}">${Object.entries(services).map(([key, service]) => { const count = bankLocationCache.get(key)?.total; return `<button type="button" class="${key === activeBankService ? 'active' : ''}" data-bank-service="${key}" aria-pressed="${key === activeBankService}"><span>${icon(service.icon)}</span><b>${escapeHtml(service.label)}</b>${Number.isFinite(count) ? `<small>${count.toLocaleString()}</small>` : ''}</button>`; }).join('')}</div>${status}</div>`;
   }
 
   function clusterBankLocations(locations) {
@@ -562,19 +597,25 @@
       target.innerHTML = `<div class="heat-context"><div><span class="map-context__eyebrow">${en ? 'BEACH HEATMAP' : 'პლაჟის დატვირთულობა'}</span><h2>${en ? 'Batumi shore, right now' : 'ბათუმის სანაპირო ახლა'}</h2><p>${en ? 'A smooth shoreline view of beach activity.' : 'სანაპიროს აქტივობის გლუვი ხედვა.'}</p></div><div class="heat-legend" aria-label="${en ? 'Crowd level legend' : 'დატვირთულობის ლეგენდა'}"><span>${en ? 'Quiet' : 'მშვიდი'}</span><i></i><span>${en ? 'Busy' : 'დატვირთული'}</span></div></div>`;
       return;
     }
-    const place = mapPlaces().find((item) => item.id === activeMapPlace) || mapPlaces()[0];
-    if (!place) return;
-    target.innerHTML = `<a class="map-place-card" href="${place.ownerManaged ? place.detailPage : `${place.detailPage}?place=${place.id}`}"><img src="${escapeHtml(place.image)}" alt="${escapeHtml(place.name[i18n.lang])}"><div><span class="tag">${escapeHtml(text(place.category))}</span><h2>${escapeHtml(place.name[i18n.lang])}</h2><p>${place.rating} ★ · ${escapeHtml(place.location[i18n.lang])}</p></div>${icon('arrow')}</a>`;
+    const mapped = mapPlaces();
+    const place = mapped.find(item=>item.id===activeMapPlace) || mapped[0];
+    if (!place) {
+      target.innerHTML = `<p class="map-error">${en ? 'No mapped places match these filters.' : 'ამ ფილტრებით რუკაზე ადგილები ვერ მოიძებნა.'}</p>`;
+      return;
+    }
+    target.innerHTML = `<a class="map-place-card" href="${placeHref(place)}">${photo(place.image)}<div><span class="tag">${escapeHtml(text(place.category))}</span><h2>${escapeHtml(place.name[i18n.lang])}</h2><p>${escapeHtml(place.location[i18n.lang])}</p></div>${icon('arrow')}</a>`;
   }
 
   function setMapLayer(layer) {
+    if (!wemoLeafletMap) return;
+    if(layer==='heat'&&!window.L.heatLayer){toast(t('The preview heatmap could not load.','საცდელი რუკა ვერ ჩაიტვირთა.'));return;}
     activeMapLayer = layer;
     clearMapLayers();
     if (layer === 'heat') {
       if (activePriority === 'bank') activePriority = null;
       updateBankSearchUI(false);
       renderBeachHeatmap();
-    } else if (activePriority === 'bank') renderBankMap();
+    } else if (activePriority === 'bank') { renderBankMap(); return; }
     else {
       updateBankSearchUI(false);
       renderPlacesMap();
@@ -585,11 +626,15 @@
 
   function renderPlacesMap() {
     wemoLeafletMap.setMaxZoom(18);
-    wemoLeafletMap.fitBounds(batumiBounds, { padding: [28, 28] });
     const placeLayer = window.L.layerGroup().addTo(wemoLeafletMap);
     mapPlaces().forEach((place) => {
-      const marker = window.L.marker(place.coordinates, { icon: window.L.divIcon({ className: 'wemo-place-marker-wrap', html: `<button class="wemo-place-marker ${place.id === activeMapPlace ? 'active' : ''}" aria-label="${escapeHtml(place.name[i18n.lang])}"></button>`, iconSize: [34, 42], iconAnchor: [17, 42] }) }).addTo(placeLayer);
-      marker.on('click', () => { activeMapPlace = place.id; renderPlacesMap(); mapContext(); });
+      const marker = window.L.marker(place.coordinates, {title:place.name[i18n.lang], icon: window.L.divIcon({ className: 'wemo-place-marker-wrap', html: `<span class="wemo-place-marker ${place.id === activeMapPlace ? 'active' : ''}"></span>`, iconSize: [34, 42], iconAnchor: [17, 42] }) }).addTo(placeLayer);
+      marker.on('click', () => {
+        activeMapPlace = place.id;
+        $('.wemo-place-marker.active')?.classList.remove('active');
+        marker.getElement()?.querySelector('.wemo-place-marker')?.classList.add('active');
+        mapContext();
+      });
     });
     wemoMapLayers.push(placeLayer);
     if (activePriority) {
@@ -642,13 +687,28 @@
   function initializeMap() {
     const mapElement = $('#wemo-leaflet-map');
     if (!mapElement || !window.L) {
+      $$('[data-priority-toggle],[data-map-layers]').forEach(button=>button.disabled=true);
       $('[data-map-context]').innerHTML = `<p class="map-error">${i18n.lang === 'en' ? 'The map needs an internet connection to load.' : 'რუკის ჩასატვირთად საჭიროა ინტერნეტთან კავშირი.'}</p>`;
       return;
     }
     if (wemoLeafletMap) wemoLeafletMap.remove();
-    wemoLeafletMap = window.L.map(mapElement, { zoomControl: false, attributionControl: false, zoomSnap: 0.25, preferCanvas: true });
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(wemoLeafletMap);
+    wemoLeafletMap = window.L.map(mapElement, { zoomControl: false, attributionControl: true, zoomSnap: 0.25, preferCanvas: true });
+    const mapped = mapPlaces();
+    if (history.state?.mapCamera) wemoLeafletMap.setView(history.state.mapCamera.center,history.state.mapCamera.zoom);
+    else if (mapped.length) wemoLeafletMap.fitBounds(mapped.map(place => place.coordinates), {padding: [44, 44], maxZoom: 14});
+    else wemoLeafletMap.fitBounds(batumiBounds, {padding: [28, 28]});
+    const tileNotice=$('[data-map-tiles-notice]');
+    const tiles=window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+    let tileLoaded=false;
+    tiles.on('tileload',()=>{tileLoaded=true;tileNotice.hidden=true;});
+    tiles.on('tileerror',()=>{
+      if(tileLoaded)return;
+      tileNotice.textContent=t('Map background unavailable. Place markers still work.','რუკის ფონი მიუწვდომელია. ადგილების ნიშნულები მაინც მუშაობს.');
+      tileNotice.hidden=false;
+    });
+    tiles.addTo(wemoLeafletMap);
     window.L.control.zoom({ position: 'bottomright' }).addTo(wemoLeafletMap);
+    wemoLeafletMap.attributionControl.setPrefix(false).setPosition('topright');
     setMapLayer(activeMapLayer);
     wemoLeafletMap.on('click', () => {
       const control = $('[data-priority-control]');
@@ -662,28 +722,16 @@
       if (layerMenu) layerMenu.hidden = true;
       $('[data-map-layers]')?.setAttribute('aria-expanded', 'false');
     });
+    wemoLeafletMap.on('moveend',()=>{
+      const center=wemoLeafletMap.getCenter();
+      history.replaceState({...history.state,mapCamera:{center:[center.lat,center.lng],zoom:wemoLeafletMap.getZoom()}},'');
+    });
     wemoLeafletMap.on('zoomend moveend', scheduleBankMarkerRender);
     requestAnimationFrame(() => wemoLeafletMap.invalidateSize());
   }
 
-  function refreshSearch() {
-    const query = (new URLSearchParams(location.search).get('q') || '').trim().toLowerCase();
-    const matches = places.filter((place) => !query || [place.name.en, place.name.ka, place.category, place.location.en, place.location.ka].join(' ').toLowerCase().includes(query));
-    $('.page-subtitle').textContent = query ? `“${query}”` : (i18n.lang === 'en' ? 'Try a place, category or neighbourhood.' : 'მოძებნეთ ადგილი, კატეგორია ან უბანი.');
-    $('.listing-grid').innerHTML = matches.length ? matches.map((place) => placeCard(place)).join('') : `<div class="empty"><h2>${i18n.lang === 'en' ? 'No results found' : 'შედეგი ვერ მოიძებნა'}</h2><p>${i18n.lang === 'en' ? 'Try another search term.' : 'სცადეთ სხვა საძიებო სიტყვა.'}</p></div>`;
-  }
-
   function toast(message) {
     const notice = document.createElement('div'); notice.className = 'toast'; notice.textContent = message; document.body.append(notice); setTimeout(() => window.WemoMotion.dismiss(notice), 2600);
-  }
-
-  function booking(name) {
-    if(window.WemoBackend?.enabled){toast(i18n.lang==='ka'?'ეს საჩვენებელი ადგილია. დაჯავშნეთ ანგარიშით გამოქვეყნებული ბიზნესის შეთავაზება.':'This is an example place. Book an offer from an account-published business.');return;}
-    const modal = document.createElement('div'); modal.className = 'modal';
-    modal.innerHTML = `<form class="modal-box" data-book-form><button type="button" class="modal-close" data-close aria-label="Close">${icon('close')}</button><p class="eyebrow">${i18n.lang === 'en' ? 'BOOKING REQUEST' : 'დაჯავშნის მოთხოვნა'}</p><h2>${escapeHtml(name)}</h2><div class="form-grid"><label>Date<input required type="date"></label><label>Time<input required type="time"></label><label>${i18n.lang === 'en' ? 'People' : 'სტუმრები'}<input required type="number" min="1" value="2"></label><label>${i18n.lang === 'en' ? 'Name' : 'სახელი'}<input required></label></div><button class="primary">${i18n.lang === 'en' ? 'Save demo request' : 'დემო მოთხოვნის შენახვა'}</button></form>`;
-    document.body.append(modal);
-    modal.addEventListener('click', (event) => { if (event.target === modal || event.target.closest('[data-close]')) window.WemoMotion.dismiss(modal); });
-    $('[data-book-form]', modal).addEventListener('submit', (event) => { event.preventDefault(); const requests = JSON.parse(localStorage.getItem('wemo-booking-requests') || '[]'); requests.push({ name, date: Date.now() }); localStorage.setItem('wemo-booking-requests', JSON.stringify(requests)); window.WemoMotion.dismiss(modal); toast(text('requestSaved')); });
   }
 
   function bind() {
@@ -721,16 +769,21 @@
       homePlanner.intent = homePlanner.intent === button.dataset.plannerIntent ? null : button.dataset.plannerIntent;
       render();
     }));
-    $$('[data-save]').forEach((button) => button.addEventListener('click', async () => { button.disabled=true; try { await WemoStorage.toggle(button.dataset.save); render(); } catch(e) { toast(window.WemoAccount.message(e)); button.disabled=false; } }));
     window.WemoMvp?.bind(document.body.dataset.page, { render, toast });
     $$('[data-language]').forEach((button) => button.addEventListener('click', () => { i18n.lang = i18n.lang === 'en' ? 'ka' : 'en'; document.documentElement.lang = i18n.lang; document.body.classList.remove('lang-en', 'lang-ka'); document.body.classList.add(`lang-${i18n.lang}`); render(); }));
     $$('[data-toast]').forEach((button) => button.addEventListener('click', () => toast(button.dataset.toast)));
-    $('[data-search]')?.addEventListener('submit', (event) => { event.preventDefault(); location.href = `search-results.html?q=${encodeURIComponent(new FormData(event.currentTarget).get('q').trim())}`; });
+    $('[data-search]')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data=new FormData(event.currentTarget);
+      location.href=discoveryLink('search-results.html',discoveryState(new URLSearchParams(data)));
+    });
     $('[data-map-search]')?.addEventListener('submit', (event) => {
       event.preventDefault();
       const query = new FormData(event.currentTarget).get('q').trim();
-      if (activePriority === 'bank') { bankSearch = query; activeBankLocation = null; renderBankMap(); return; }
-      if (query) location.href = `search-results.html?q=${encodeURIComponent(query)}`;
+      if (activePriority === 'bank' && wemoLeafletMap) { bankSearch = query; activeBankLocation = null; renderBankMap(); return; }
+      activePriority = null;
+      mapFilters.q = query;
+      updateMapFilters(true);
     });
     $('[data-map-context]')?.addEventListener('click', (event) => {
       const service = event.target.closest('[data-bank-service]');
@@ -743,11 +796,11 @@
       if (event.target.closest('[data-bank-clear]')) { bankSearch = ''; activeBankLocation = null; updateBankSearchUI(true); renderBankMap(); }
     });
     $$('[data-map-category]').forEach((button) => button.addEventListener('click', () => {
-      activeMapCategory = button.dataset.mapCategory;
+      mapFilters.category = button.dataset.mapCategory;
       activePriority = null; activeBankLocation = null; bankSearch = ''; bankRequestId += 1;
       $$('[data-priority]').forEach((item) => { item.classList.remove('selected', 'revealed'); });
-      $$('[data-map-category]').forEach((item) => item.classList.toggle('active', item === button));
-      setMapLayer('places');
+      $$('[data-map-category]').forEach(item=>{item.classList.toggle('active',item===button);item.setAttribute('aria-pressed',String(item===button));});
+      updateMapFilters();
     }));
     $('[data-priority-toggle]')?.addEventListener('click', (event) => {
       const control = $('[data-priority-control]');
@@ -757,6 +810,7 @@
       event.currentTarget.setAttribute('aria-expanded', String(open));
     });
     $$('[data-priority]').forEach((button) => button.addEventListener('click', () => {
+      if (!wemoLeafletMap) return;
       activePriority = button.dataset.priority;
       activeBankLocation = null; bankSearch = ''; bankRequestId += 1;
       $$('[data-priority]').forEach((item) => { item.classList.toggle('selected', item === button); item.classList.toggle('revealed', item === button); });
@@ -783,24 +837,64 @@
     }));
     $('[data-back]')?.addEventListener('click', () => { history.length > 1 ? history.back() : location.assign('index.html'); });
     $$('[data-share]').forEach((button) => button.addEventListener('click', async () => { try { if (navigator.share) await navigator.share({ title: button.dataset.title || document.title, url: location.href }); else { await navigator.clipboard.writeText(location.href); toast(i18n.lang === 'en' ? 'Link copied' : 'ბმული დაკოპირდა'); } } catch { toast(i18n.lang === 'en' ? 'Share cancelled' : 'გაზიარება გაუქმდა'); } }));
-    $('[data-book]')?.addEventListener('click', (event) => booking(event.currentTarget.dataset.book));
-    $('[data-business-form]')?.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const data = Object.fromEntries(new FormData(event.currentTarget).entries());
-      const leads = JSON.parse(localStorage.getItem('wemo-business-leads') || '[]');
-      leads.push({ ...data, date: Date.now() });
-      localStorage.setItem('wemo-business-leads', JSON.stringify(leads));
-      const en = i18n.lang === 'en';
-      $('#app main').innerHTML = `<div class="business-success">${icon('check')}<h2>${en ? "You're on the list" : 'თქვენ დამატებული ხართ'}</h2><p>${en ? "We'll reach out to get your profile live. Usually within a couple of days." : 'მალე დაგიკავშირდებით პროფილის გასააქტიურებლად, ჩვეულებრივ რამდენიმე დღეში.'}</p><a class="primary" href="index.html">${en ? 'Back to Wemo' : 'დაბრუნება Wemo-ზე'}</a></div>`;
-    });
   }
 
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-save]');
+    if(!button||button.disabled)return;
+    button.disabled=true;
+    try{
+      const saved=await WemoStorage.toggle(button.dataset.save);
+      if(document.body.dataset.page==='atlas'){render();return;}
+      for(const control of $$('[data-save]').filter(control=>control.dataset.save===button.dataset.save)){
+        control.classList.toggle('saved',saved);
+        control.setAttribute('aria-pressed',String(saved));
+        control.setAttribute('aria-label',saved?t('Remove saved place','შენახული ადგილის წაშლა'):t('Save place','ადგილის შენახვა'));
+      }
+    }catch(error){toast(window.WemoAccount.message(error));}
+    finally{button.disabled=false;}
+  });
+  document.addEventListener('error',event=>{
+    const image=event.target;
+    if(image.matches?.('[data-place-photo]'))image.remove();
+    else if(image.matches?.('.wb img')){
+      const fallback=document.createElement('div');
+      fallback.className=image.className+' wb-image-placeholder';
+      fallback.setAttribute('aria-hidden','true');
+      fallback.innerHTML=icon('camera');
+      image.replaceWith(fallback);
+    }
+  },true);
   document.documentElement.lang = i18n.lang;
   document.body.classList.remove('lang-en', 'lang-ka'); document.body.classList.add(`lang-${i18n.lang}`);
-  const start=()=>{window.WemoBusiness?.hydrate();render();};
+  let started=false;
+  const start=()=>{started=true;window.WemoBusiness?.hydrate();render();};
   if(window.WemoBackend?.enabled){
+    $('#app').innerHTML=`<main class="page utility-page"><p role="status">${t('Loading Wemo…','Wemo იტვირთება…')}</p></main>`;
     window.WemoBackend.ready.then(start).catch(error=>{const app=document.getElementById('app');app.innerHTML='<main class="page account-page"><h1>Wemo</h1><p>'+escapeHtml(window.WemoAccount.message(error))+'</p><button class="primary" data-retry>'+ (i18n.lang==='ka'?'ხელახლა ცდა':'Try again')+'</button></main>';app.querySelector('[data-retry]').onclick=()=>location.reload();});
-    window.addEventListener('wemo:sync',event=>{if(event.detail.accountChanged&&document.querySelector('main')){window.WemoBusiness?.hydrate();render();}});
+    window.addEventListener('wemo:sync',event=>{
+      if(!started)return;
+      const {accountChanged,savedChanged,catalogChanged}=event.detail;
+      const page=document.body.dataset.page;
+      const publicView=page==='business'&&WemoBackend.publicId()&&location.hash==='#public';
+      if(accountChanged||(savedChanged&&page==='atlas')||(catalogChanged&&(publicView||['home','map','search','events','deals','atlas'].includes(page)))){
+        window.WemoBusiness?.hydrate();render();
+      }else if(savedChanged){
+        for(const button of $$('[data-save]')){
+          const saved=WemoStorage.has(button.dataset.save);
+          button.classList.toggle('saved',saved);
+          button.setAttribute('aria-pressed',String(saved));
+        }
+      }
+    });
     window.addEventListener('wemo:connection',event=>{let notice=document.querySelector('.connection-notice');if(event.detail.ok){notice?.remove();return;}if(!notice){notice=document.createElement('p');notice.className='connection-notice';notice.setAttribute('role','status');document.body.append(notice);}notice.textContent=window.WemoAccount.message({code:'offline'});});
-  }else start();
+  }else {
+    if(location.protocol==='https:'){
+      const notice=document.createElement('p');
+      notice.className='static-preview-notice';
+      notice.textContent=t('Static preview · sample content and browser-only changes','საცდელი ვერსია · მაგალითები და მხოლოდ ბრაუზერში შენახული ცვლილებები');
+      document.body.prepend(notice);
+    }
+    start();
+  }
 })();

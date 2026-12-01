@@ -15,14 +15,14 @@ On Windows, if PowerShell blocks `npm.ps1`, use `npm.cmd start` or `node server/
 ## Try a real customer and owner
 
 1. In one browser, open **Profile → Sign in or create an account** and create an owner account.
-2. Open **Wemo Business → Add your business**. Complete the profile, publish it, then add an active offer, event, or experience.
+2. Open **Wemo Business → Add your business**. Save the draft, add a description, address and coordinates, then preview and publish. Once published, new profile edits stay in the draft until you choose **Publish changes**. You can add an active offer, event, or experience for real booking requests.
 3. Open a different browser or an incognito window. Create a separate customer account.
 4. Search for the business by name, open it, and request a booking. The date must fall within the listing dates and meet its minimum notice. Booking times use Georgia time (UTC+04:00).
 5. The owner opens **Wemo Business → Bookings → New**, confirms the request, edits its schedule, or adds a visit note.
 6. The customer opens **Atlas → Bookings**. Status updates arrive automatically, usually within three seconds while the page is visible. The customer can request another date/time or cancel a pending or confirmed visit.
 7. Save a place as the customer, then sign into the same account in another browser. Atlas shows the same saved places. Reload an already-open Atlas page to refresh its saved-place list.
 
-Published businesses are searchable and their listings appear under Events or Deals. Sample places remain examples; real booking requests are available through account-published businesses. Guests can browse published profiles but must sign in to save places or book. Each account can own one business and can also book other businesses.
+Published businesses appear in search, discovery and on the map when coordinates are present. Their active offers and events appear on Deals and Events. Guests can browse and save places in their browser. Signed-in saves are separate and sync between devices. Booking requests require sign-in and a real offer, event or experience.
 
 ## Phones on the same Wi-Fi
 
@@ -46,13 +46,13 @@ Use test credentials on a trusted network: this local server uses HTTP, not prod
 
 ## What is still a prototype
 
-Email verification, password recovery emails, business claim verification, payment processing, notifications, real AI recommendations and discovery analytics are not connected. Subscription changes and invoices remain simulations. AI conversations and sample trips remain local demos; their browser storage is separated by account, but those conversations/trips do not sync across devices yet. Theme/language preferences remain device-local.
+Email verification, password recovery emails, business claim verification, payment processing, notifications and discovery analytics are not connected. The connected recommendations form reads published data on the server and needs no provider. Theme and language preferences remain device-local.
 
 Availability is shared for bookings at the exact same listing, date and time. Wemo does not yet generate fixed time slots from opening hours or manage day-wide/table-level inventory. There is no automatic migration of the previous browser-only businesses or saved lists into accounts.
 
 The original static demo remains available with `node tests/business-server.cjs` (stop the account server first because both default to port 4173). It uses separate browser-local demo data and does not expose real accounts. GitHub Pages cannot run the Node backend; use the local server for account tests.
 
-Before public deployment, add HTTPS, email recovery/verification, deployment-specific security and backups, and confirm commercial font rights. No public deployment is performed here.
+See [PUBLIC-LAUNCH.md](PUBLIC-LAUNCH.md) for the production HTTPS setup, durable database path and launch requirements.
 
 ## Verification
 

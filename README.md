@@ -9,11 +9,11 @@ This repository contains UI experiments, design concepts, and frontend prototype
 
 With Node.js 22.13+ installed, run `npm start` and open http://localhost:4173. No package installation or external database is needed. Accounts, saved places, owned businesses and customer bookings persist in a local SQLite database.
 
-See [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for the two-browser customer/owner workflow, same-Wi-Fi phone testing, data storage and remaining prototype features.
+See [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for local testing, and [PUBLIC-LAUNCH.md](PUBLIC-LAUNCH.md) for the connected MVP, supported hosting setup and public launch requirements.
 
 ### Bank of Georgia map data
 
-The banking map reads Bank of Georgia's current branch, ATM and BOGPAY terminal feed through the cached `/api/bog/locations` server route. Static hosting falls back to normalized snapshots in `assets/data/`. Run `npm run refresh:bog` to refresh all three snapshots from the official feed.
+The banking map reads Bank of Georgia's current branch, ATM and BOGPAY terminal feed through the cached `/api/bog/locations` server route. Static hosting and unavailable upstream requests fall back to normalized snapshots in `assets/data/`. Run `npm run refresh:bog` to refresh all three snapshots from the official feed.
 
 ## Status
 

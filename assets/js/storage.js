@@ -1,4 +1,20 @@
-window.WemoStorage={key:'wemo-saved-places',get(){if(window.WemoBackend?.enabled)return [...WemoBackend.saved];try{return JSON.parse(localStorage.getItem(this.key))||[]}catch{return[]}},has(id){return this.get().includes(id)},toggle(id){if(window.WemoBackend?.enabled)return WemoBackend.toggleSaved(id);let a=this.get();a=a.includes(id)?a.filter(x=>x!==id):[...a,id];localStorage.setItem(this.key,JSON.stringify(a));return a.includes(id)}};
+window.WemoStorage={
+  get key(){return window.WemoBackend?.enabled?'wemo-guest-saved-places':'wemo-saved-places';},
+  get(){
+    if(window.WemoBackend?.enabled&&WemoBackend.user)return [...WemoBackend.saved];
+    try{
+      const saved=JSON.parse(localStorage.getItem(this.key));
+      return Array.isArray(saved)?saved.filter(id=>typeof id==='string'):[];
+    }catch{return [];}
+  },
+  has(id){return this.get().includes(id);},
+  toggle(id){
+    if(window.WemoBackend?.enabled&&WemoBackend.user)return WemoBackend.toggleSaved(id);
+    const ids=this.get(), saved=!ids.includes(id);
+    localStorage.setItem(this.key,JSON.stringify(saved?[...ids,id]:ids.filter(existing=>existing!==id)));
+    return saved;
+  }
+};
 
 /* Locally published owner content joins existing discovery without replacing seed places. */
 (() => {

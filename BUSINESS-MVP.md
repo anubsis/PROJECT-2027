@@ -6,7 +6,7 @@ The business workspace reuses the existing Wemo shell, icons, fonts, and light/d
 
 ## Account-backed local server
 
-Run `npm start` for real local accounts, account-owned businesses, shared discovery, cross-browser customer bookings and account-synced saved places. See [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for setup, the full two-account workflow and limitations. Public profiles expose only business/listing information; private billing details, interview history and booking lists require the owner account. Claims, payments and AI responses remain prototypes.
+Run `npm start` for real local accounts, account-owned businesses, shared discovery, cross-browser customer bookings and account-synced saved places. See [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for setup, the full two-account workflow and limitations. Public profiles expose only business/listing information; private billing details, interview history and booking lists require the owner account. Claims and payments remain prototypes. Consumer recommendations use the published catalog, and held changes to a live profile only become public when the owner republishes. See [PUBLIC-LAUNCH.md](PUBLIC-LAUNCH.md).
 
 The browser-only behavior described below is preserved when serving the project statically. Demo data is not automatically imported into accounts.
 

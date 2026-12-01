@@ -24,7 +24,6 @@
   const kaByEn={"One easy day in Batumi":"ერთი მარტივი დღე ბათუმში","Start by the old city, slow down at the sea and finish with sunset food.":"დაიწყე ძველ ქალაქში, შეანელე ზღვის პირას და დღე მზის ჩასვლის ვახშმით დაასრულე.","Old Batumi coffee":"ყავა ძველ ბათუმში","Boulevard bicycle loop":"ველოსეირნობა ბულვარზე","Kvariati sunset table":"ვახშამი კვარიათში","From ₾145 per person":"₾145-დან ერთ ადამიანზე","A thoughtful Tbilisi table":"კარგად შერჩეული თბილისური სუფრა","A neighbourhood-first food route: bakery, modern Georgian lunch and a small wine bar.":"უბნებზე აწყობილი კვების გზა: საცხობი, თანამედროვე ქართული სადილი და პატარა ღვინის ბარი.","Morning bakery in Chugureti":"დილის საცხობი ჩუღურეთში","Lunch near Dry Bridge":"სადილი მშრალ ხიდთან","Sololaki wine bar":"სოლოლაკის ღვინის ბარი","Around ₾110 per person":"დაახლოებით ₾110 ერთ ადამიანზე","A quiet nature reset":"მშვიდი დღე ბუნებაში","A low-stress route with an easy trail, a local lunch and time for the view.":"მარტივი მარშრუტი მსუბუქი ბილიკით, ადგილობრივი სადილით და ხედისთვის საკმარისი დროით.","Easy forest trail":"მსუბუქი ტყის ბილიკი","Village lunch stop":"სადილი სოფელში","Golden-hour viewpoint":"ხედი ოქროს საათზე","From ₾90 plus transport":"₾90-დან, ტრანსპორტის გარეშე","Tonight, without rushing":"ეს საღამო, აუჩქარებლად","A warm dinner, live music and one late stop selected by distance.":"თბილი ვახშამი, ცოცხალი მუსიკა და ერთი გვიანი გაჩერება მანძილის მიხედვით.","Early local dinner":"ადრეული ადგილობრივი ვახშამი","Courtyard live set":"ცოცხალი მუსიკა ეზოში","Late dessert nearby":"გვიანი დესერტი ახლოს","Around ₾85 per person":"დაახლოებით ₾85 ერთ ადამიანზე","A first plan for your request":"შენი მოთხოვნის პირველი გეგმა","This MVP prepared a balanced starting point. Refine dates, people and budget in your next message.":"MVP-მ დაბალანსებული საწყისი გეგმა მოამზადა. შემდეგ შეტყობინებაში დააზუსტე თარიღები, ადამიანების რაოდენობა და ბიუჯეტი.","Confirm location and timing":"ლოკაციისა და დროის დაზუსტება","Build a simple route":"მარტივი მარშრუტის აწყობა","Save the best options":"საუკეთესო ვარიანტების შენახვა","Budget split available in the next step":"შემდეგ ეტაპზე ბიუჯეტის გაყოფაც შეიძლება","A relaxed first evening in Tbilisi":"მშვიდი პირველი საღამო თბილისში","Nature close to Kutaisi":"ბუნება ქუთაისთან ახლოს","Old Tbilisi slow afternoon":"ძველი თბილისის მშვიდი შუადღე","Sulphur baths · Sololaki · dinner":"გოგირდის აბანოები · სოლოლაკი · ვახშამი","Small cellar near Telavi":"პატარა მარანი თელავთან","Family tasting · advance call advised":"საოჯახო დეგუსტაცია · წინასწარი ზარი სასურველია","Kakheti harvest route":"კახეთის რთველის მარშრუტი","Tbilisi → Telavi → Sighnaghi":"თბილისი → თელავი → სიღნაღი","12–15 September":"12–15 სექტემბერი","Batumi coast weekend":"ბათუმის სანაპირო — უიქენდი","Old town · coast · botanical garden":"ძველი ქალაქი · სანაპირო · ბოტანიკური ბაღი","4–5 October":"4–5 ოქტომბერი","Telavi design stay":"დიზაინ-სასტუმრო თელავში","13 Sep · 2 guests":"13 სექტ · 2 სტუმარი","Vineyard dinner":"ვახშამი ვენახში","14 Sep · 19:30":"14 სექტ · 19:30","Private route transfer":"პირადი ტრანსფერი მარშრუტზე","12 Sep · Tbilisi pickup":"12 სექტ · თბილისიდან"};
 
   const localized = (value, lang) => value && typeof value === 'object' && !Array.isArray(value) ? (value[lang] || value.en || '') : value;
-  const uid = (prefix) => prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
   function responseFor(key, custom) {
     const responses = {
@@ -110,16 +109,6 @@
     localStorage.setItem(stateKey(), JSON.stringify(state));
   }
 
-  function addConversation(key, customText) {
-    const state = getState();
-    const prompt = key === 'custom' ? { en: customText, ka: customText } : { en: copy.en.prompts[key], ka: copy.ka.prompts[key] };
-    const conversation = { id: uid('chat'), demo: false, createdAt: Date.now(), prompt, response: responseFor(key, customText), saved: false };
-    state.conversations.push(conversation);
-    setState(state);
-    sessionStorage.setItem('wemo-active-chat', conversation.id);
-    return conversation;
-  }
-
   function toggleConversation(id) {
     const state = getState();
     const item = state.conversations.find((entry) => entry.id === id);
@@ -128,62 +117,55 @@
     return Boolean(item && item.saved);
   }
 
-  function conversationCard(item, ctx) {
-    const lang = ctx.i18n.lang;
-    const c = copy[lang];
-    const response = item.response;
-    return [
-      '<article class="ai-exchange" data-conversation="', ctx.escapeHtml(item.id), '">',
-        '<div class="ai-message ai-message--user">', ctx.escapeHtml(localized(item.prompt, lang)), '</div>',
-        '<div class="ai-message ai-message--wemo">',
-          '<span class="ai-avatar" aria-hidden="true"><i></i></span>',
-          '<div class="ai-answer"><small>', c.thinking, '</small><h2>', ctx.escapeHtml(localized(response.title, lang)), '</h2>',
-          '<p>', ctx.escapeHtml(localized(response.summary, lang)), '</p>',
-          '<ol>', response.stops.map((stop) => '<li><span>' + ctx.icon('pin') + '</span>' + ctx.escapeHtml(localized(stop, lang)) + '</li>').join(''), '</ol>',
-          '<div class="ai-answer__foot"><b>', ctx.icon('card'), ctx.escapeHtml(localized(response.budget, lang)), '</b>',
-          '<button type="button" class="ai-save ', item.saved ? 'saved' : '', '" data-atlas-save="', ctx.escapeHtml(item.id), '" aria-pressed="', item.saved, '">', ctx.icon(item.saved ? 'check' : 'plus'), item.saved ? c.saved : c.save, '</button></div>',
-          '</div>',
-        '</div>',
-      '</article>'
-    ].join('');
-  }
-
-  function orb() {
-    return '<div class="wemo-orb" aria-hidden="true"><span class="orb-halo"></span><span class="orb-core"><i></i><i></i></span></div>';
-  }
-
   function wemoPage(ctx) {
-    const lang = ctx.i18n.lang;
-    const c = copy[lang];
-    const state = getState();
-    const activeId = new URLSearchParams(location.search).get('conversation') || sessionStorage.getItem('wemo-active-chat');
-    const live = state.conversations.filter((item) => !item.demo);
-    const active = activeId ? live.filter((item) => item.id === activeId) : live.slice(-2);
-    document.title = 'wemo AI - Wemo';
-    return [
-      ctx.topBar(c.country),
-      '<main class="page wemo-page">',
-        '<section class="ai-hero">',
-          '<p class="eyebrow">', c.eyebrow, '</p><h1>', c.title, '</h1>',
-          orb(),
-          '<strong>Wemo AI</strong><span>', c.guide, '</span><p>', c.intro, '</p>',
-        '</section>',
-        '<div class="ai-prompts" aria-label="', c.title, '">',
-          Object.entries(c.prompts).map(([key, label], index) => {
-            const icons = ['calendar', 'utensils', 'mountain', 'star'];
-            return '<button type="button" data-ai-prompt="' + key + '"><span>' + ctx.icon(icons[index]) + '</span><b>' + label + '</b></button>';
-          }).join(''),
-        '</div>',
-        '<section class="ai-thread" aria-live="polite">', active.map((item) => conversationCard(item, ctx)).join(''), '</section>',
-        '<form class="ai-composer" data-ai-chat>',
-          '<label class="sr-only" for="wemo-ai-input">', c.placeholder, '</label>',
-          '<input id="wemo-ai-input" data-ai-input name="message" placeholder="', c.placeholder, '" autocomplete="off" maxlength="280">',
-          '<button type="submit" aria-label="', c.send, '">', ctx.icon('arrow'), '</button>',
-        '</form>',
-        '<p class="ai-disclaimer">', lang === 'en' ? 'Interactive frontend MVP \u00b7 plans and bookings are simulated' : c.disclaimer, '</p>',
-      '</main>',
-      ctx.renderNav()
-    ].join('');
+    const ka = ctx.i18n.lang==='ka', t = (en,ge) => ka ? ge : en;
+    document.title = t('Wemo recommendations','Wemo რეკომენდაციები');
+    const form = window.WemoBackend?.enabled
+      ? `<form class="discovery-form" data-ai-recommend>
+          <label>${t('City or area','ქალაქი ან უბანი')}<input name="location" maxlength="100" placeholder="${t('e.g. Batumi','მაგ. ბათუმი')}"></label>
+          <label>${t('Category','კატეგორია')}<select name="category">${window.WEMO_CATEGORIES.map(key=>`<option value="${key}">${ctx.i18n.s(key)}</option>`).join('')}</select></label>
+          <label>${t('Max per person (GEL)','მაქსიმუმი ერთ ადამიანზე (₾)')}<input name="budget" type="number" inputmode="decimal" min="0" max="100000" step="0.01"></label>
+          <label>${t('Required amenities','აუცილებელი სერვისები')}<input name="preferences" maxlength="250" placeholder="${t('e.g. Wi-Fi, parking','მაგ. Wi-Fi, პარკინგი')}"></label>
+          <button class="primary" type="submit">${t('Find matches','შედეგების ნახვა')}</button>
+        </form><div data-ai-results aria-live="polite"></div>`
+      : `<p>${t('Recommendations are available in the connected Wemo app.','რეკომენდაციები ხელმისაწვდომია Wemo-ს სერვერთან კავშირისას.')}</p><a class="primary" href="search-results.html">${t('Browse places','ადგილების ნახვა')}</a>`;
+    return `${ctx.topBar()}<main class="page utility-page"><h1 class="page-title">${document.title}</h1>
+      <p>${t('Find published places that fit your plans. Add any budget or amenities you need.','იპოვეთ თქვენი გეგმებისთვის შესაფერისი გამოქვეყნებული ადგილები. მიუთითეთ ბიუჯეტი ან საჭირო სერვისები.')}</p>${form}</main>${ctx.renderNav()}`;
+  }
+
+  async function requestRecommendations(event) {
+    event.preventDefault();
+    const form = event.currentTarget, button = form.querySelector('button');
+    const results = document.querySelector('[data-ai-results]');
+    const t = (en,ge) => window.WemoI18n.lang==='ka' ? ge : en;
+    const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    button.disabled = true;
+    results.textContent = t('Finding matching places…','შესაფერისი ადგილები იძებნება…');
+    try {
+      const criteria = Object.fromEntries(new FormData(form));
+      const data = await WemoBackend.api('/recommendations','POST',criteria);
+      if (data.status==='clarify') {
+        const field = form.elements[data.field];
+        field?.focus();
+        results.textContent = {
+          location:t('Which city or area should I search?','რომელ ქალაქში ან უბანში მოვძებნო?'),
+          budget:t('What is your maximum budget per person in GEL?','რამდენი ლარია თქვენი მაქსიმალური ბიუჯეტი ერთ ადამიანზე?'),
+          category:t('What kind of place are you looking for?','რა ტიპის ადგილს ეძებთ?')
+        }[data.field];
+      } else if (data.status==='empty') {
+        results.textContent = t('No published places match all of those requirements.','ამ მოთხოვნებს არც ერთი გამოქვეყნებული ადგილი არ შეესაბამება.');
+      } else {
+        const money = new Intl.NumberFormat(t('en-GE','ka-GE'),{style:'currency',currency:'GEL'});
+        results.innerHTML = `<div class="atlas-ideas">${data.places.map(place=>{
+          const reasons = [place.address,window.WemoI18n.s(place.category)];
+          if (criteria.budget && place.pricePerPerson!==null) reasons.push(t('Listed typical price: ','მითითებული საშუალო ფასი: ')+money.format(place.pricePerPerson));
+          if (place.preferences.length) reasons.push(t('Listed amenities: ','მითითებული სერვისები: ')+place.preferences.join(', '));
+          return `<article class="atlas-idea"><div><h3><a href="${esc(place.href)}">${esc(place.name)}</a></h3><p>${esc(reasons.join(' · '))}</p></div></article>`;
+        }).join('')}</div>`;
+      }
+    } catch {
+      results.textContent = t('Recommendations could not load. Try again.','რეკომენდაციები ვერ ჩაიტვირთა. სცადეთ ხელახლა.');
+    } finally { button.disabled=false; }
   }
 
   function sectionTitle(title, sub) {
@@ -216,7 +198,35 @@
     }).join('');
   }
 
+  function accountAtlas(ctx) {
+    const ka=ctx.i18n.lang==='ka', t=(en,ge)=>ka?ge:en;
+    const places = new Map(window.WEMO_PLACES.map(place=>[place.id,place]));
+    const cards = WemoStorage.get().map(id=>{
+      const place = places.get(id);
+      const title = place?.name[ctx.i18n.lang] || t('Unavailable place','ადგილი მიუწვდომელია');
+      const href = place?.ownerManaged ? place.detailPage : place ? place.detailPage+'?place='+encodeURIComponent(id) : '';
+      return `<article class="atlas-idea"><span>${ctx.icon('heart')}</span><div><h3>${href?`<a href="${ctx.escapeHtml(href)}">${ctx.escapeHtml(title)}</a>`:ctx.escapeHtml(title)}</h3>
+        <p>${ctx.escapeHtml(place?.location[ctx.i18n.lang] || t('This place is no longer visible.','ეს ადგილი აღარ ჩანს.'))}</p></div>
+        <button class="ai-save saved" type="button" data-save="${ctx.escapeHtml(id)}" aria-pressed="true" aria-label="${t('Remove saved place','შენახული ადგილის წაშლა')} ${ctx.escapeHtml(title)}">${ctx.icon('heart')}</button></article>`;
+    }).join('');
+    document.title='Atlas — Wemo';
+    return `${ctx.topBar()}<main class="page atlas-page">
+      <header class="atlas-title"><h1>Atlas</h1><p>${t('Your saved places and bookings.','თქვენი შენახული ადგილები და ჯავშნები.')}</p></header>
+      <div class="atlas-filters" role="group" aria-label="Atlas">
+        <button type="button" data-atlas-filter="all">${t('All','ყველა')}</button>
+        <button type="button" data-atlas-filter="places">${t('Saved places','შენახული ადგილები')}</button>
+        <button type="button" data-atlas-filter="bookings">${t('Bookings','ჯავშნები')}</button>
+      </div>
+      <section class="atlas-section" data-atlas-kind="places"><h2>${t('Saved places','შენახული ადგილები')}</h2>
+        ${WemoBackend.user?'':`<p>${t('Guest saves stay in this browser.','სტუმრის მიერ შენახული ადგილები ამ ბრაუზერში რჩება.')}</p><a class="secondary" href="account.html?next=atlas.html">${t('Sign in','შესვლა')}</a>`}
+        ${cards?`<div class="atlas-ideas">${cards}</div>`:`<div class="empty"><p>${t('No saved places yet.','ჯერ არაფერი შეგინახავთ.')}</p><a href="search-results.html">${t('Browse places','ადგილების ნახვა')}</a></div>`}
+      </section>
+      <section class="atlas-section" data-atlas-kind="bookings"><h2>${t('Bookings','ჯავშნები')}</h2><div class="atlas-bookings" aria-live="polite">${atlasBookingCards(ctx,{})}</div></section>
+      </main>${ctx.renderNav()}`;
+  }
+
   function atlasPage(ctx) {
+    if(window.WemoBackend?.enabled)return accountAtlas(ctx);
     const lang = ctx.i18n.lang;
     const c = copy[lang];
     const state = getState();
@@ -270,22 +280,7 @@
   }
 
   function bind(page, actions) {
-    if (page === 'wemo') {
-      document.querySelectorAll('[data-ai-prompt]').forEach((button) => button.addEventListener('click', () => {
-        addConversation(button.dataset.aiPrompt);
-        actions.render();
-        requestAnimationFrame(() => document.querySelector('.ai-thread')?.scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
-      }));
-      document.querySelector('[data-ai-chat]')?.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const input = event.currentTarget.querySelector('[data-ai-input]');
-        const value = input.value.trim();
-        if (!value) { input.focus(); return; }
-        addConversation('custom', value);
-        actions.render();
-        requestAnimationFrame(() => document.querySelector('.ai-thread')?.scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
-      });
-    }
+    document.querySelector('[data-ai-recommend]')?.addEventListener('submit',requestRecommendations);
 
     document.querySelectorAll('[data-atlas-save]').forEach((button) => button.addEventListener('click', () => {
       const saved = toggleConversation(button.dataset.atlasSave);
@@ -319,13 +314,24 @@
           try{await WemoBackend.updateBooking(booking.id,{date:data.date,time:data.time,guests:Number(data.guests)},booking.status);refresh();actions.toast(window.WemoI18n.lang==='ka'?'ახალი დრო გაიგზავნა დასადასტურებლად':'New time sent for confirmation');}catch(reason){error.textContent=WemoAccount.message(reason);form.querySelector('[type="submit"]').disabled=false;}
         });
       }
-      if (location.hash === '#bookings') {
-        document.querySelectorAll('[data-atlas-filter]').forEach(b=>b.classList.toggle('active',b.dataset.atlasFilter==='bookings'));
-        document.querySelectorAll('[data-atlas-kind]').forEach(section=>{section.hidden=section.dataset.atlasKind!=='bookings';});
-      }
+      const setFilter = (key, animate=false) => {
+        document.querySelectorAll('[data-atlas-filter]').forEach(button=>{
+          const active=button.dataset.atlasFilter===key;
+          button.classList.toggle('active',active);
+          button.setAttribute('aria-pressed',String(active));
+        });
+        document.querySelectorAll('[data-atlas-kind]').forEach(section=>{
+          const wasHidden=section.hidden;
+          section.hidden=key!=='all'&&section.dataset.atlasKind!==key;
+          if(animate&&wasHidden&&!section.hidden)window.WemoMotion.enter(section);
+        });
+      };
+      const initial=location.hash.slice(1);
+      setFilter(document.querySelector(`[data-atlas-filter="${CSS.escape(initial)}"]`)?initial:'all');
       document.querySelectorAll('[data-atlas-filter]').forEach((button) => button.addEventListener('click', () => {
-        document.querySelectorAll('[data-atlas-filter]').forEach((item) => item.classList.toggle('active', item === button));
-        document.querySelectorAll('[data-atlas-kind]').forEach((section) => { const wasHidden = section.hidden; section.hidden = button.dataset.atlasFilter !== 'all' && section.dataset.atlasKind !== button.dataset.atlasFilter; if (wasHidden && !section.hidden) window.WemoMotion.enter(section); });
+        const key=button.dataset.atlasFilter;
+        history.replaceState(history.state,'',key==='all'?location.pathname+location.search:'#'+key);
+        setFilter(key,true);
       }));
     }
   }
