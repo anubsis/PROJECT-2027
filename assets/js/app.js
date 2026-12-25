@@ -289,7 +289,7 @@
       ['transport', 'fuel', en ? 'Transport, fuel & charging' : 'ტრანსპორტი, საწვავი და დამუხტვა'],
       ['toilet', 'toilet', en ? 'Public facilities' : 'საზოგადოებრივი სერვისები']
     ].filter(([key])=>!window.WemoBackend?.enabled||key==='bank');
-    return `<main class="map-page"><section class="map-discovery" aria-label="${en ? 'Search and map categories' : 'ძიება და რუკის კატეგორიები'}"><form class="map-search" data-map-search>${icon('search')}<input name="q" aria-label="${t('Search mapped places','რუკაზე ძიება')}" value="${escapeHtml(mapFilters.q)}" placeholder="${t('Search mapped places','რუკაზე ძიება')}" autocomplete="off"><button type="submit" aria-label="${en ? 'Search' : 'ძიება'}">${icon('arrow')}</button></form><div class="map-categories" role="group" aria-label="${en ? 'Categories' : 'კატეგორიები'}">${mapCategories.map(([key, iconName, label]) => `<button type="button" class="${key === mapFilters.category && !activePriority ? 'active' : ''}" aria-pressed="${key === mapFilters.category && !activePriority}" data-map-category="${key}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><div class="map-results-link" data-map-results-link>${mapResultsLink()}</div></section><section class="wemo-map" aria-label="${t('Interactive map','ინტერაქტიული რუკა')}"><div id="wemo-leaflet-map"></div><p class="map-tiles-notice" data-map-tiles-notice role="status" hidden></p><div class="map-priority-control" data-priority-control><div class="map-priority-list" data-priority-list>${priorities.map(([key, iconName, label]) => `<button type="button" data-priority="${key}" class="${key===activePriority?'selected':''}" aria-label="${label}" title="${label}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><button type="button" class="map-priority-toggle" data-priority-toggle aria-expanded="false" aria-label="${en ? 'Needed priorities' : 'საჭირო სერვისები'}">${icon('medical')}</button></div>${window.WemoBackend?.enabled?'':`<div class="map-layer-control"><div class="map-layer-menu" data-map-layer-menu hidden><button type="button" data-map-layer="places" aria-label="${en ? 'Places map' : 'ადგილების რუკა'}">${icon('map')}<span>${en ? 'Places' : 'ადგილები'}</span></button><button type="button" data-map-layer="heat" aria-label="${en ? 'Beach heatmap' : 'პლაჟის დატვირთულობა'}">${icon('sun')}<span>${en ? 'Heatmap' : 'დატვირთულობა'}</span></button></div><button type="button" class="map-layer-toggle" data-map-layers aria-expanded="false" aria-label="${en ? 'Map layers' : 'რუკის ფენები'}">${icon('layers')}</button></div>`}<div class="map-sheet"><div class="map-sheet__handle"></div><div data-map-context></div></div></section></main>${renderNav()}`;
+    return `<main class="map-page"><section class="map-discovery" aria-label="${en ? 'Search and map categories' : 'ძიება და რუკის კატეგორიები'}"><form class="map-search" data-map-search>${icon('search')}<input name="q" aria-label="${t('Search mapped places','რუკაზე ძიება')}" value="${escapeHtml(mapFilters.q)}" placeholder="${t('Search mapped places','რუკაზე ძიება')}" autocomplete="off"><button type="submit" aria-label="${en ? 'Search' : 'ძიება'}">${icon('arrow')}</button></form><div class="map-categories" role="group" aria-label="${en ? 'Categories' : 'კატეგორიები'}">${mapCategories.map(([key, iconName, label]) => `<button type="button" class="${key === mapFilters.category && !activePriority ? 'active' : ''}" aria-pressed="${key === mapFilters.category && !activePriority}" data-map-category="${key}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><div class="map-results-link" data-map-results-link>${mapResultsLink()}</div></section><section class="wemo-map" aria-label="${t('Interactive map','ინტერაქტიული რუკა')}"><div id="wemo-leaflet-map"></div><p class="map-tiles-notice" data-map-tiles-notice role="status" hidden></p><div class="map-priority-control" data-priority-control><div class="map-priority-list" data-priority-list>${priorities.map(([key, iconName, label]) => `<button type="button" data-priority="${key}" class="${key===activePriority?'selected':''}" aria-label="${label}" title="${label}">${icon(iconName)}<span>${label}</span></button>`).join('')}</div><button type="button" class="map-priority-toggle" data-priority-toggle aria-expanded="false" aria-label="${window.WemoBackend?.enabled?t('Banks and ATMs','ბანკები და ბანკომატები'):(en ? 'Needed priorities' : 'საჭირო სერვისები')}">${icon(window.WemoBackend?.enabled?'bank':'medical')}</button></div>${window.WemoBackend?.enabled?'':`<div class="map-layer-control"><div class="map-layer-menu" data-map-layer-menu hidden><button type="button" data-map-layer="places" aria-label="${en ? 'Places map' : 'ადგილების რუკა'}">${icon('map')}<span>${en ? 'Places' : 'ადგილები'}</span></button><button type="button" data-map-layer="heat" aria-label="${en ? 'Beach heatmap' : 'პლაჟის დატვირთულობა'}">${icon('sun')}<span>${en ? 'Heatmap' : 'დატვირთულობა'}</span></button></div><button type="button" class="map-layer-toggle" data-map-layers aria-expanded="false" aria-label="${en ? 'Map layers' : 'რუკის ფენები'}">${icon('layers')}</button></div>`}<div class="map-sheet"><div class="map-sheet__handle"></div><div data-map-context></div></div></section></main>${renderNav()}`;
   }
 
   function profile() {
@@ -364,10 +364,14 @@
   let activeBankService = 'branches';
   let activeBankLocation = null;
   let bankSearch = '';
+  let bankGroup = [];
+  let bankUserMarker;
+  let bankLocating = false;
   let bankRequestId = 0;
   let bankMarkerLayer = null;
   let bankMarkerRefreshTimer = null;
   let wemoLeafletMap;
+  let mapResizeObserver;
   let wemoMapLayers = [];
   const bankLocationCache = new Map();
 
@@ -415,12 +419,12 @@
     const en = i18n.lang === 'en';
     return en ? {
       title: 'Bank of Georgia', eyebrow: 'BANKS & ATMS', choose: 'Choose a service to see every location in Georgia.',
-      live: 'Live BOG locations', loading: 'Loading locations…', unavailable: 'Locations could not be loaded.',
+      live: 'BOG location directory', loading: 'Loading locations…', unavailable: 'Locations could not be loaded.',
       retry: 'Try again', directions: 'Directions', all: 'All locations', open247: 'Open 24/7',
       search: 'Search BOG locations', noResults: 'No locations match this search.', clear: 'Clear search'
     } : {
       title: 'საქართველოს ბანკი', eyebrow: 'ბანკები და ბანკომატები', choose: 'აირჩიე სერვისი და ნახე ყველა ლოკაცია საქართველოში.',
-      live: 'BOG-ის მიმდინარე ლოკაციები', loading: 'ლოკაციები იტვირთება…', unavailable: 'ლოკაციების ჩატვირთვა ვერ მოხერხდა.',
+      live: 'BOG-ის ლოკაციები', loading: 'ლოკაციები იტვირთება…', unavailable: 'ლოკაციების ჩატვირთვა ვერ მოხერხდა.',
       retry: 'ხელახლა ცდა', directions: 'მარშრუტი', all: 'ყველა ლოკაცია', open247: 'ღიაა 24/7',
       search: 'მოძებნე BOG-ის ლოკაცია', noResults: 'ამ ძიებით ლოკაცია ვერ მოიძებნა.', clear: 'ძიების გასუფთავება'
     };
@@ -431,6 +435,8 @@
     if (!input) return;
     input.placeholder = active ? bankCopy().search : t('Search mapped places','რუკაზე ძიება');
     input.value = active ? bankSearch : mapFilters.q;
+    const link=$('[data-map-results-link]');
+    link.hidden=active;
     $('.wemo-map')?.classList.toggle('banking', active);
   }
 
@@ -448,6 +454,8 @@
       try{data=await readLocations('/api/bog/locations?type='+encodeURIComponent(service),8000);}catch{ /* Try the bundled snapshot. */ }
     }
     if(!data)data={...await readLocations('assets/data/bog-'+service+'.json?v=1',4000),stale:true};
+    data.locations=WemoBankMap.cleanLocations(data.locations);
+    data.total=data.locations.length;
     bankLocationCache.set(service, data);
     return data;
   }
@@ -463,8 +471,12 @@
     if (!target) return;
     const copy = bankCopy(), services = bankServiceMeta(), data = bankLocationCache.get(activeBankService);
     const selected = data?.locations.find((location) => location.id === activeBankLocation);
+    if(!selected&&bankGroup.length){
+      target.innerHTML=`<div class="bank-group"><button class="bank-location-back" type="button" data-bank-back aria-label="${escapeHtml(copy.all)}">${icon('back')}</button><h2>${t('Locations here','ლოკაციები ამ ადგილას')} (${bankGroup.length})</h2><div class="bank-group__list">${bankGroup.map(location=>`<button type="button" data-bank-location="${escapeHtml(location.id)}"><b>${escapeHtml(bankLocationName(location))}</b><span>${escapeHtml((i18n.lang==='ka'?location.addressKa:location.addressEn)||location.addressKa||location.addressEn)}</span><small>${escapeHtml(location.id)}${location.currencies.length?' · '+escapeHtml(location.currencies.join(', ')):''}</small></button>`).join('')}</div></div>`;
+      return;
+    }
     if (selected) {
-      const ka = i18n.lang === 'ka', name = (ka ? selected.nameKa : selected.nameEn) || copy.title;
+      const ka = i18n.lang === 'ka', name = bankLocationName(selected);
       const address = (ka ? selected.addressKa : selected.addressEn) || (ka ? selected.nearbyKa : selected.nearbyEn) || (ka ? selected.cityKa : selected.cityEn);
       const badges = [selected.fullTime ? copy.open247 : '', ...(selected.currencies || [])].filter(Boolean);
       target.innerHTML = `<article class="bank-location-card"><button type="button" class="bank-location-back" data-bank-back aria-label="${escapeHtml(copy.all)}">${icon('back')}</button><div class="bank-location-card__body"><span class="map-context__eyebrow">${escapeHtml(services[activeBankService].label)}</span><h2>${escapeHtml(name)}</h2><p>${icon('pin')}${escapeHtml(address || copy.title)}</p>${badges.length ? `<div class="bank-location-badges">${badges.map((badge) => `<span>${escapeHtml(badge)}</span>`).join('')}</div>` : ''}</div><a class="bank-directions" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.lat + ',' + selected.lng)}" target="_blank" rel="noopener">${icon('arrow')}<span>${escapeHtml(copy.directions)}</span></a></article>`;
@@ -473,40 +485,63 @@
     const status = state === 'loading' ? `<div class="bank-status"><i class="bank-loader"></i><span>${escapeHtml(copy.loading)}</span></div>`
       : state === 'error' ? `<div class="bank-status bank-status--error"><span>${escapeHtml(copy.unavailable)}</span><button type="button" data-bank-retry>${escapeHtml(copy.retry)}</button></div>`
       : data && !filteredBankLocations(data).length ? `<div class="bank-status bank-status--empty"><span>${escapeHtml(copy.noResults)}</span><button type="button" data-bank-clear>${escapeHtml(copy.clear)}</button></div>` : '';
-    target.innerHTML = `<div class="bank-panel"><div class="bank-provider" aria-label="${escapeHtml(copy.title)}"><span class="bank-provider__mark">B</span><div><span class="map-context__eyebrow">${escapeHtml(copy.eyebrow)}</span><h2>${escapeHtml(copy.title)}</h2><p>${data&&!data.stale?`<i></i>${escapeHtml(copy.live)}`:escapeHtml(data?.stale?t('Saved BOG locations','BOG-ის შენახული ლოკაციები'):t('Bank locations','ბანკის ლოკაციები'))}</p></div>${icon('check')}</div><p class="bank-panel__prompt">${escapeHtml(copy.choose)}</p><div class="bank-services" role="group" aria-label="${escapeHtml(copy.choose)}">${Object.entries(services).map(([key, service]) => { const count = bankLocationCache.get(key)?.total; return `<button type="button" class="${key === activeBankService ? 'active' : ''}" data-bank-service="${key}" aria-pressed="${key === activeBankService}"><span>${icon(service.icon)}</span><b>${escapeHtml(service.label)}</b>${Number.isFinite(count) ? `<small>${count.toLocaleString()}</small>` : ''}</button>`; }).join('')}</div>${status}</div>`;
+    target.innerHTML = `<div class="bank-panel"><div class="bank-provider" aria-label="${escapeHtml(copy.title)}"><span class="bank-provider__mark">B</span><div><span class="map-context__eyebrow">${escapeHtml(copy.eyebrow)}</span><h2>${escapeHtml(copy.title)}</h2><p>${data&&!data.stale?`<i></i>${escapeHtml(copy.live)}`:escapeHtml(data?.stale?t('Saved BOG data','BOG-ის შენახული მონაცემები')+(data.updatedAt?' · '+new Date(data.updatedAt).toLocaleDateString(i18n.lang==='ka'?'ka-GE':'en-GB'):''):t('Bank locations','ბანკის ლოკაციები'))}</p></div><button type="button" class="bank-location-back" data-bank-exit aria-label="${t('Back to places','ადგილებზე დაბრუნება')}">${icon('close')}</button></div><p class="bank-panel__prompt">${escapeHtml(copy.choose)}</p><div class="bank-services" role="group" aria-label="${escapeHtml(copy.choose)}">${Object.entries(services).map(([key, service]) => { const count = bankLocationCache.get(key)?.total; return `<button type="button" class="${key === activeBankService ? 'active' : ''}" data-bank-service="${key}" aria-pressed="${key === activeBankService}"><span>${icon(service.icon)}</span><b>${escapeHtml(service.label)}</b>${Number.isFinite(count) ? `<small>${count.toLocaleString()}</small>` : ''}</button>`; }).join('')}</div>${status}<div class="bank-map-actions"><button type="button" data-bank-near ${bankLocating?'disabled':''}>${icon('target')}${t('Near me','ჩემთან ახლოს')}</button><button type="button" data-bank-show ${data?.locations.length?'':'disabled'}>${icon('map')}${t('Show results','შედეგების ნახვა')}</button></div><p class="bank-viewport" data-bank-viewport aria-live="polite"></p></div>`;
+    updateBankViewport();
+  }
+
+  function bankLocationName(location) {
+    const meta=bankServiceMeta()[location.type];
+    return meta?.label || bankCopy().title;
+  }
+
+  function bankSheetPadding() {
+    return Math.min(($('.map-sheet')?.offsetHeight||180)+32,wemoLeafletMap.getSize().y*0.55);
+  }
+
+  function fitBankLocations(locations) {
+    if(!locations.length||!wemoLeafletMap)return;
+    wemoLeafletMap.fitBounds(locations.map(location=>[location.lat,location.lng]),{
+      paddingTopLeft:[40,40],paddingBottomRight:[40,bankSheetPadding()],maxZoom:17,
+      animate:!matchMedia('(prefers-reduced-motion: reduce)').matches
+    });
+  }
+
+  function updateBankViewport() {
+    const target=$('[data-bank-viewport]');
+    const data=bankLocationCache.get(activeBankService);
+    if(!target||!data||!wemoLeafletMap)return;
+    const matches=filteredBankLocations(data);
+    const bounds=wemoLeafletMap.getBounds();
+    const count=matches.filter(location=>bounds.contains([location.lat,location.lng])).length;
+    target.textContent=count
+      ? t(count+' in this area','ამ არეში: '+count)
+      : t('No locations in this view','ამ არეში ლოკაციები არ ჩანს');
+  }
+
+  function locateBankUser() {
+    if(bankLocating)return;
+    if(!navigator.geolocation){toast(t('Location is unavailable. Search by city or street.','მდებარეობა მიუწვდომელია. მოძებნეთ ქალაქი ან ქუჩა.'));return;}
+    bankLocating=true;
+    const button=$('[data-bank-near]');
+    if(button)button.disabled=true;
+    const finish=()=>{bankLocating=false;const control=$('[data-bank-near]');if(control)control.disabled=false;};
+    navigator.geolocation.getCurrentPosition(position=>{
+      finish();
+      if(activePriority!=='bank'||!wemoLeafletMap)return;
+      const point=[position.coords.latitude,position.coords.longitude];
+      bankUserMarker?.remove();
+      bankUserMarker=window.L.circleMarker(point,{radius:7,color:'#fff',weight:3,fillColor:'#2879ef',fillOpacity:1}).addTo(wemoLeafletMap);
+      wemoLeafletMap.setView(point,15);
+      wemoLeafletMap.panBy([0,bankSheetPadding()/2],{animate:false});
+    },()=>{
+      finish();toast(t('Location could not be accessed. Search by city or street.','მდებარეობაზე წვდომა ვერ მოხერხდა. მოძებნეთ ქალაქი ან ქუჩა.'));
+    },{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
   }
 
   function clusterBankLocations(locations) {
     const zoom = wemoLeafletMap.getZoom();
     const radius = zoom < 8 ? 62 : zoom < 11 ? 54 : zoom < 14 ? 46 : 36;
-    const bounds = wemoLeafletMap.getBounds().pad(0.35);
-    const cells = new Map(), clusters = [];
-    locations.filter((location) => bounds.contains([location.lat, location.lng])).forEach((location) => {
-      const point = wemoLeafletMap.project([location.lat, location.lng], zoom);
-      const cellX = Math.floor(point.x / radius), cellY = Math.floor(point.y / radius);
-      let match = null;
-      for (let x = cellX - 1; x <= cellX + 1 && !match; x += 1) {
-        for (let y = cellY - 1; y <= cellY + 1 && !match; y += 1) {
-          for (const index of cells.get(x + ':' + y) || []) {
-            const cluster = clusters[index];
-            if (Math.hypot(point.x - cluster.pointX, point.y - cluster.pointY) <= radius) { match = cluster; break; }
-          }
-        }
-      }
-      if (match) {
-        match.locations.push(location);
-        const count = match.locations.length;
-        match.pointX += (point.x - match.pointX) / count;
-        match.pointY += (point.y - match.pointY) / count;
-        match.lat += (location.lat - match.lat) / count;
-        match.lng += (location.lng - match.lng) / count;
-      } else {
-        const cluster = { locations: [location], pointX: point.x, pointY: point.y, lat: location.lat, lng: location.lng };
-        const index = clusters.push(cluster) - 1, key = cellX + ':' + cellY;
-        cells.set(key, [...(cells.get(key) || []), index]);
-      }
-    });
-    return clusters;
+    return WemoBankMap.clusterLocations(locations,location=>wemoLeafletMap.project([location.lat,location.lng],zoom),radius);
   }
 
   function renderBankMarkers(locations) {
@@ -517,8 +552,9 @@
     }
     const service = activeBankService, meta = bankServiceMeta()[service], copy = bankCopy();
     bankMarkerLayer = window.L.layerGroup().addTo(wemoLeafletMap);
-    const clusters = clusterBankLocations(locations);
-    clusters.forEach((cluster, index) => {
+    const bounds=wemoLeafletMap.getBounds().pad(0.35);
+    const clusters = clusterBankLocations(locations).filter(cluster=>cluster.locations.some(location=>bounds.contains([location.lat,location.lng])));
+    clusters.forEach((cluster) => {
       const count = cluster.locations.length;
       if (count > 1) {
         const label = count > 999 ? '999+' : count.toLocaleString();
@@ -526,34 +562,34 @@
           keyboard: false,
           icon: window.L.divIcon({
             className: 'bank-map-cluster-wrap',
-            html: `<button type="button" class="bank-map-cluster" style="--marker-color:${meta.color};--pin-delay:${Math.min(index % 10, 9) * 18}ms" aria-label="${escapeHtml(meta.label + ': ' + count)}"><span>${label}</span></button>`,
-            iconSize: [48, 48], iconAnchor: [24, 24]
+            html: `<button type="button" class="bank-map-cluster" style="--marker-color:${meta.color};--pin-delay:${0}ms" aria-label="${escapeHtml(meta.label + ': ' + count)}"><span>${label}</span></button>`,
+            iconSize: [46, 46], iconAnchor: [23, 23]
           })
         }).addTo(bankMarkerLayer);
         marker.on('click', () => {
           const maxZoom = wemoLeafletMap.getMaxZoom();
           if (wemoLeafletMap.getZoom() >= maxZoom) {
-            activeBankLocation = cluster.locations[0].id; bankContext(); renderBankMarkers(locations); return;
+            bankGroup=cluster.locations; activeBankLocation=null; bankContext(); return;
           }
           const clusterBounds = window.L.latLngBounds(cluster.locations.map((location) => [location.lat, location.lng]));
           if (clusterBounds.getNorthEast().equals(clusterBounds.getSouthWest())) wemoLeafletMap.setView([cluster.lat, cluster.lng], Math.min(maxZoom, wemoLeafletMap.getZoom() + 2), { animate: true });
-          else wemoLeafletMap.fitBounds(clusterBounds, { padding: [46, 46], maxZoom: Math.min(17, wemoLeafletMap.getZoom() + 3), animate: true });
+          else wemoLeafletMap.fitBounds(clusterBounds, { paddingTopLeft: [48, 48], paddingBottomRight: [48, bankSheetPadding()], maxZoom: Math.min(maxZoom, wemoLeafletMap.getZoom() + 3), animate: true });
         });
         return;
       }
       const location = cluster.locations[0], ka = i18n.lang === 'ka';
-      const name = (ka ? location.nameKa : location.nameEn) || copy.title;
+      const name = bankLocationName(location)+' · '+((ka?location.addressKa:location.addressEn)||location.addressKa||location.addressEn||location.id);
       const selected = location.id === activeBankLocation;
       const marker = window.L.marker([location.lat, location.lng], {
         keyboard: false,
         icon: window.L.divIcon({
           className: 'bank-map-pin-wrap',
-          html: `<button type="button" class="bank-map-pin bank-map-pin--${service} ${selected ? 'is-selected' : ''}" style="--marker-color:${meta.color};--pin-delay:${Math.min(index % 12, 11) * 16}ms" aria-label="${escapeHtml(name)}"><span>${icon(meta.icon)}</span></button>`,
-          iconSize: [44, 52], iconAnchor: [22, 49]
+          html: `<button type="button" class="bank-map-pin bank-map-pin--${service} ${selected ? 'is-selected' : ''}" style="--marker-color:${meta.color};--pin-delay:${0}ms" aria-label="${escapeHtml(name)}"><span>${icon(meta.icon)}</span></button>`,
+          iconSize: [44, 52], iconAnchor: [22, 52]
         })
       }).addTo(bankMarkerLayer);
       marker.on('click', () => {
-        activeBankLocation = location.id;
+        activeBankLocation = location.id; bankGroup=[];
         document.querySelector('.bank-map-pin.is-selected')?.classList.remove('is-selected');
         marker.getElement()?.querySelector('.bank-map-pin')?.classList.add('is-selected');
         bankContext();
@@ -571,20 +607,24 @@
     }, 90);
   }
 
-  async function renderBankMap({ refresh = false } = {}) {
+  async function renderBankMap({ refresh = false, fit = false } = {}) {
+    if(!wemoLeafletMap)return;
     const requestId = ++bankRequestId, service = activeBankService;
     const cachedAtStart = bankLocationCache.has(service) && !refresh;
     clearMapLayers();
     updateBankSearchUI(true);
+    wemoLeafletMap.invalidateSize({animate:false});
     bankContext(cachedAtStart ? 'ready' : 'loading');
     try {
       const data = await loadBankLocations(service, refresh);
       if (requestId !== bankRequestId || activePriority !== 'bank' || service !== activeBankService) return;
       wemoLeafletMap.setMaxZoom(18);
       if (!cachedAtStart) bankContext();
-      renderBankMarkers(filteredBankLocations(data));
+      const matches=filteredBankLocations(data);
+      renderBankMarkers(matches);
+      if(fit&&matches.length)fitBankLocations(matches);
     } catch {
-      if (requestId === bankRequestId) bankContext('error');
+      if (requestId === bankRequestId && activePriority==='bank' && activeMapLayer==='places') bankContext('error');
     }
   }
 
@@ -692,7 +732,11 @@
       return;
     }
     if (wemoLeafletMap) wemoLeafletMap.remove();
+    mapResizeObserver?.disconnect();
+    bankUserMarker=null;
     wemoLeafletMap = window.L.map(mapElement, { zoomControl: false, attributionControl: true, zoomSnap: 0.25, preferCanvas: true });
+    mapResizeObserver=new ResizeObserver(()=>wemoLeafletMap?.invalidateSize({animate:false}));
+    mapResizeObserver.observe(mapElement);
     const mapped = mapPlaces();
     if (history.state?.mapCamera) wemoLeafletMap.setView(history.state.mapCamera.center,history.state.mapCamera.zoom);
     else if (mapped.length) wemoLeafletMap.fitBounds(mapped.map(place => place.coordinates), {padding: [44, 44], maxZoom: 14});
@@ -726,7 +770,7 @@
       const center=wemoLeafletMap.getCenter();
       history.replaceState({...history.state,mapCamera:{center:[center.lat,center.lng],zoom:wemoLeafletMap.getZoom()}},'');
     });
-    wemoLeafletMap.on('zoomend moveend', scheduleBankMarkerRender);
+    wemoLeafletMap.on('zoomend moveend',()=>{scheduleBankMarkerRender();updateBankViewport();});
     requestAnimationFrame(() => wemoLeafletMap.invalidateSize());
   }
 
@@ -780,7 +824,7 @@
     $('[data-map-search]')?.addEventListener('submit', (event) => {
       event.preventDefault();
       const query = new FormData(event.currentTarget).get('q').trim();
-      if (activePriority === 'bank' && wemoLeafletMap) { bankSearch = query; activeBankLocation = null; renderBankMap(); return; }
+      if (activePriority === 'bank' && wemoLeafletMap) { bankSearch = query; bankGroup=[]; activeBankLocation = null; renderBankMap({fit:true}); return; }
       activePriority = null;
       mapFilters.q = query;
       updateMapFilters(true);
@@ -788,12 +832,25 @@
     $('[data-map-context]')?.addEventListener('click', (event) => {
       const service = event.target.closest('[data-bank-service]');
       if (service) {
-        activeBankService = service.dataset.bankService; activeBankLocation = null; bankSearch = '';
+        if(activeBankService===service.dataset.bankService)return;
+        activeBankService = service.dataset.bankService; activeBankLocation = null; bankGroup=[];
         renderBankMap(); return;
       }
-      if (event.target.closest('[data-bank-back]')) { activeBankLocation = null; bankContext(); scheduleBankMarkerRender(); return; }
+      if (event.target.closest('[data-bank-back]')) { activeBankLocation = null; bankGroup=[]; bankContext(); scheduleBankMarkerRender(); return; }
+      if(event.target.closest('[data-bank-exit]')){
+        activePriority=null;bankGroup=[];activeBankLocation=null;bankRequestId++;
+        bankUserMarker?.remove();bankUserMarker=null;
+        $('[data-priority-control]')?.classList.remove('compact','open');
+        $('[data-priority-toggle]')?.setAttribute('aria-expanded','false');
+        $$('[data-priority]').forEach(button=>button.classList.remove('selected','revealed'));
+        setMapLayer('places');return;
+      }
+      const choice=event.target.closest('[data-bank-location]');
+      if(choice){activeBankLocation=choice.dataset.bankLocation;bankContext();return;}
+      if(event.target.closest('[data-bank-show]')){const data=bankLocationCache.get(activeBankService);if(data)fitBankLocations(filteredBankLocations(data));return;}
+      if(event.target.closest('[data-bank-near]')){locateBankUser();return;}
       if (event.target.closest('[data-bank-retry]')) { bankLocationCache.delete(activeBankService); renderBankMap({ refresh: true }); return; }
-      if (event.target.closest('[data-bank-clear]')) { bankSearch = ''; activeBankLocation = null; updateBankSearchUI(true); renderBankMap(); }
+      if (event.target.closest('[data-bank-clear]')) { bankSearch = ''; bankGroup=[]; activeBankLocation = null; updateBankSearchUI(true); renderBankMap(); }
     });
     $$('[data-map-category]').forEach((button) => button.addEventListener('click', () => {
       mapFilters.category = button.dataset.mapCategory;
@@ -803,6 +860,7 @@
       updateMapFilters();
     }));
     $('[data-priority-toggle]')?.addEventListener('click', (event) => {
+      if(window.WemoBackend?.enabled&&!activePriority){$('[data-priority="bank"]')?.click();return;}
       const control = $('[data-priority-control]');
       const open = !control.classList.contains('open');
       control.classList.toggle('open', open);
@@ -819,6 +877,7 @@
       priorityControl?.classList.add('compact');
       $('[data-priority-toggle]')?.setAttribute('aria-expanded', 'false');
       if (activePriority === 'bank') {
+        bankGroup=[];
         $$('[data-map-category]').forEach((item) => item.classList.remove('active'));
         activeMapLayer = 'places'; renderBankMap();
       } else if (activeMapLayer !== 'places') setMapLayer('places');

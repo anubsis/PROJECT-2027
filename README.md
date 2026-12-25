@@ -15,6 +15,8 @@ See [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for local testing, and [PUBLIC-
 
 The banking map reads Bank of Georgia's current branch, ATM and BOGPAY terminal feed through the cached `/api/bog/locations` server route. Static hosting and unavailable upstream requests fall back to normalized snapshots in `assets/data/`. Run `npm run refresh:bog` to refresh all three snapshots from the official feed.
 
+The bank map preserves the camera when switching services, supports city/address search and permission-based nearby location, and lets users choose between machines sharing a coordinate. Saved-feed dates are displayed during fallback. Four exact upstream coordinate records identified on 2026-12-25 are withheld by `assets/js/bank-map.js` because they conflict with their supplied addresses. They are automatically eligible again if BOG corrects those coordinates. Other positions follow the official feed and have not been individually surveyed. The directory does not verify current cash balances or machine operation. Run `node tests/bank-map-workflow.cjs` with Playwright available for the English/Georgian mobile regression check.
+
 ## Status
 
 🚧 Work in Progress

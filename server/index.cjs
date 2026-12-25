@@ -7,6 +7,7 @@ const { isIP } = require('node:net');
 const { promisify } = require('node:util');
 const { DatabaseSync } = require('node:sqlite');
 const { recommend } = require('./recommendations.cjs');
+const { validLocation, cleanLocations } = require('../assets/js/bank-map.js');
 const scrypt = promisify(crypto.scrypt);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const id = () => crypto.randomUUID();
@@ -28,7 +29,7 @@ const bogPayload = type => ({
 });
 const normalizeBogLocation = (row,type) => {
   const lat=Number(row?.latitude),lng=Number(row?.longitude);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<40||lat>44||lng<39||lng>48)return null;
+  if(!validLocation({id:text(row?.objectKey,80),lat,lng}))return null;
   const currencies=list(row.atmCcys).map(value=>text(value,8).toUpperCase()).filter(Boolean);
   return {
     id:text(row.objectKey,80),type,nameEn:text(row.nameEn||row.objectName,180),nameKa:text(row.nameGe||row.objectName,180),
@@ -162,7 +163,10 @@ function createServer({
         try{
           const upstream=await fetchImpl('https://bankofgeorgia.ge/api/locations/searchLocations',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(bogPayload(type)),signal:AbortSignal.timeout(15000)});
           if(!upstream.ok)throw new Error('bog_upstream');
-          const raw=await upstream.json(),locations=list(raw.data).map(row=>normalizeBogLocation(row,type)).filter(Boolean);
+          const raw=await upstream.json();
+          if(!Array.isArray(raw.data)||!raw.data.length)throw new Error('bog_invalid');
+          const locations=cleanLocations(raw.data.map(row=>normalizeBogLocation(row,type)).filter(Boolean));
+          if(!locations.length)throw new Error('bog_invalid');
           const value={type,total:locations.length,updatedAt:new Date().toISOString(),locations};bogCache.set(type,{expires:now+5*60000,value});
           return json(res,200,value);
         }catch(error){if(cached)return json(res,200,{...cached.value,stale:true});fail(502,'bog_unavailable');}
