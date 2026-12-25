@@ -1,5 +1,7 @@
 # Wemo — Project Reference File
 
+> **Essentials-first direction (2026-12-25):** on `essentials-mvp`, the first launch is a small utility app centred on the Essentials Map and strictly verified Georgia Night locations. Booking, advanced AI and broad business listings are outside this launch. Read [ESSENTIALS-BLUEPRINT.md](ESSENTIALS-BLUEPRINT.md) for the current scope and implementation order. The original application remains on `main` at baseline `9d5e04f`. The notes below describe the earlier direction and are retained only as history.
+
 ## Main Mission
 
 Wemo mainly exists for businesses that don't have any online presence — helping them get found and booked. It also helps tourists, but the core mission is giving offline businesses a place online. No size limit on which businesses qualify — small family-run spots and bigger local businesses both fit, as long as they're not online yet.

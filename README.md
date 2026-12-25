@@ -1,6 +1,8 @@
 
 # PROJECT-2027
 
+**New direction on `essentials-mvp`:** read [the Essentials blueprint](ESSENTIALS-BLUEPRINT.md). Run `npm start`, then open [the new interface](http://localhost:4173/essentials.html). The original application and live site remain on `main`; this branch is not a production deployment. The sections below document the original application.
+
 Internal product prototype.
 
 This repository contains UI experiments, design concepts, and frontend prototypes for a location-based mobile application.
