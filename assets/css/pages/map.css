@@ -196,6 +196,8 @@
 .map-page:has(.banking) .map-discovery { flex-shrink:0; }
 .map-page:has(.banking) .map-categories { display:none; }
 .map-page:has(.banking) .wemo-map { height:auto; flex:1; min-height:0; }
+/* The bank directory has its own source/date label and uses real BOG data. */
+body:has(.wemo-map.banking) > .static-preview-notice { display:none; }
 .wemo-map.banking .bank-panel__prompt { display:none; }
 .wemo-map.banking .bank-provider { grid-template-columns:32px minmax(0,1fr) 40px; }
 .wemo-map.banking .bank-provider__mark { width:32px; height:32px; border-radius:11px; }
@@ -229,3 +231,5 @@
   .bank-services button b { padding-right: 0; font-size: 9px; line-height: 1.15; }
   .bank-services button small { top: 7px; right: 7px; }
 }
+.wemo-map.banking .map-layer-control,
+.wemo-map.banking:has(.bank-location-card) .map-layer-control { top:12px; bottom:auto; }
