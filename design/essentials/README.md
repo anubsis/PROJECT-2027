@@ -13,6 +13,6 @@ The existing main app is preserved on `main`. All new design work is on `essenti
 
 Once Framer is connected, inspect the existing Wemo project, keep a recoverable copy, and replace the old design with this Essentials direction. Build mobile and desktop map screens, Georgia Night, location detail, saved list, and loading/empty/error states. Use native Framer layout and shared style tokens where possible. Leave other projects and publishing settings untouched. Do not publish over the original application.
 
-BOG is the only connected provider in the prototype. TBC, PayBox, exchange offices and non-money categories are future integrations. Night contains no fabricated verified locations. Saved places here persist on the device only.
+BOG and TBC Bank are connected in the prototype. TBC Pay payment kiosks, PayBox, exchange offices and non-money categories remain future integrations. Night contains no fabricated verified locations. Saved places here persist on the device only.
 
 The canonical scope, evidence rules and rollout order are in [ESSENTIALS-BLUEPRINT.md](../../ESSENTIALS-BLUEPRINT.md).

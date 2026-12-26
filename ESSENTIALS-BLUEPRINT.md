@@ -26,7 +26,7 @@ Find an essential service in Georgia, understand what is known about it, and get
 | Fuel | Filling stations | Separate forecourt, shop and other services when hours differ |
 | Drive-throughs | Drive-through food/service locations (working interpretation of “drives”) | Confirm drive-through availability and its own operating hours |
 
-Only BOG is connected in the prototype. Other categories show honest coverage-empty states; provider names do not imply an integration exists. No fabricated businesses, rates, availability or distances. Straight-line distance, if added, must be labelled; route time requires a real routing source.
+BOG and TBC Bank are connected in the prototype. TBC includes ATMs, branches and cash-deposit machines; its separate TBC Pay kiosk network still needs an official location source. Other categories show honest coverage-empty states; provider names do not imply an integration exists. No fabricated businesses, rates, availability or distances. Straight-line distance, if added, must be labelled; route time requires a real routing source.
 
 ## Strict Georgia Night rules
 

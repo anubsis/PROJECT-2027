@@ -3,6 +3,8 @@
 
 **New direction on `essentials-mvp`:** read [the Essentials blueprint](ESSENTIALS-BLUEPRINT.md). Run `npm start`, then open [the new interface](http://localhost:4173/essentials.html). The original application and live site remain on `main`; this branch is not a production deployment. The sections below document the original application.
 
+The Essentials preview now includes TBC alongside BOG. Use the bank selector, then ATMs, Cash-in or Branches. Run `npm run refresh:tbc` to refresh the official bilingual directory. [TBC source, coverage and quarantine notes](assets/data/TBC-SOURCE.md) explain why one suspicious coordinate is withheld and why cash-deposit machines are distinct from the separate TBC Pay payment kiosk network. Public preview: https://anubsis.github.io/wemo-essentials-preview/.
+
 Internal product prototype.
 
 This repository contains UI experiments, design concepts, and frontend prototypes for a location-based mobile application.

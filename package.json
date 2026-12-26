@@ -2,6 +2,14 @@
   "name": "wemo-local",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22.13.0" },
-  "scripts": { "start": "node server/index.cjs", "start:lan": "node server/index.cjs --lan", "refresh:bog": "node scripts/refresh-bog-locations.cjs", "test": "node --test tests/*.test.cjs" }
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server/index.cjs",
+    "start:lan": "node server/index.cjs --lan",
+    "refresh:bog": "node scripts/refresh-bog-locations.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "refresh:tbc": "node scripts/refresh-tbc-locations.cjs"
+  }
 }

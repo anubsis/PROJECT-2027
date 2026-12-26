@@ -1,0 +1,29 @@
+{
+  "updatedAt": "2026-12-26T01:25:20.074Z",
+  "locations": [
+    {
+      "id": "1165",
+      "provider": "tbc",
+      "type": "branches",
+      "sourceType": "Branch",
+      "sourceUrl": "https://tbcbank.ge/en/atms&branches",
+      "nameEn": "Lombard S/C #2",
+      "nameKa": "ლომბარდის ს/ც #2",
+      "addressEn": "Paliashvili str. #29",
+      "addressKa": "ფალიაშვილის ქ. #29",
+      "cityEn": "Kutaisi",
+      "cityKa": "ქუთაისი",
+      "nearbyEn": "",
+      "nearbyKa": "",
+      "placementEn": "",
+      "placementKa": "",
+      "lat": 42.70271,
+      "lng": 42.27194,
+      "currencies": [],
+      "fullTime": true,
+      "hoursEn": [],
+      "hoursKa": [],
+      "reason": "Coordinates conflict with Kutaisi, Paliashvili 29; latitude/longitude appear reversed. Await provider correction."
+    }
+  ]
+}

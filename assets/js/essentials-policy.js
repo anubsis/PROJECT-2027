@@ -7,9 +7,9 @@
     let source;try{source=new URL(v.sourceUrl);}catch{return false;}
     return ['https:','http:'].includes(source.protocol)&&Number.isFinite(checked)&&Number.isFinite(expires)&&checked<=now&&now-checked<=maxAge&&expires>now&&expires>checked;
   }
-  function matches(location,{category='money',service='atms',query='',night=false,saved=null}={},now=Date.now()){
+  function matches(location,{category='money',provider=null,service='atms',query='',night=false,saved=null}={},now=Date.now()){
     const text=[location.addressEn,location.addressKa,location.cityEn,location.cityKa,location.nearbyEn,location.nearbyKa].join(' ').toLocaleLowerCase();
-    return category==='money'&&location.type===service&&(!night||nightEligible(location,now))&&(!saved||saved.includes(location.key))&&query.trim().toLocaleLowerCase().split(/\s+/).every(word=>text.includes(word));
+    return category==='money'&&(!provider||location.provider===provider)&&location.type===service&&(!night||nightEligible(location,now))&&(!saved||saved.includes(location.key))&&query.trim().toLocaleLowerCase().split(/\s+/).every(word=>text.includes(word));
   }
   const api={nightEligible,matches};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.WemoEssentialsPolicy=api;
